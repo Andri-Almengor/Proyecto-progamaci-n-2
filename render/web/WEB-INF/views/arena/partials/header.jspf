@@ -26,7 +26,7 @@
       <a data-path="cuadro" class="arena-nav-link <%= "cuadro".equals(arenaHeaderView) ? "arena-nav-current" : "" %>" href="<%=request.getContextPath()%>/app?view=cuadro" <%= "cuadro".equals(arenaHeaderView) ? "aria-current=\"page\"" : "" %>>Cuadro</a>
       <a data-path="equipos" class="arena-nav-link <%= "equipos".equals(arenaHeaderView) ? "arena-nav-current" : "" %>" href="<%=request.getContextPath()%>/app?view=equipos" <%= "equipos".equals(arenaHeaderView) ? "aria-current=\"page\"" : "" %>>Equipos</a>
       <% if (arenaHeaderUser != null && arenaHeaderUser.admin()) { %>
-      <a data-path="admin" class="arena-nav-link <%= ("admin".equals(arenaHeaderView) || "crear".equals(arenaHeaderView)) ? "arena-nav-current" : "" %>" href="<%=request.getContextPath()%>/app?view=admin" <%= ("admin".equals(arenaHeaderView) || "crear".equals(arenaHeaderView)) ? "aria-current=\"page\"" : "" %>><span class="arena-nav-full">Administración</span><span class="arena-nav-short" aria-hidden="true">Admin.</span></a>
+      <a data-path="admin" aria-label="Administración" class="arena-nav-link <%= ("admin".equals(arenaHeaderView) || "crear".equals(arenaHeaderView)) ? "arena-nav-current" : "" %>" href="<%=request.getContextPath()%>/app?view=admin" <%= ("admin".equals(arenaHeaderView) || "crear".equals(arenaHeaderView)) ? "aria-current=\"page\"" : "" %>><span class="arena-nav-full">Administración</span><span class="arena-nav-short" aria-hidden="true">Admin.</span></a>
       <% } %>
     </nav>
 

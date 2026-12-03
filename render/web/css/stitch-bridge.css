@@ -1641,3 +1641,11 @@ body[data-arena-page="auth"] .arena-auth-wrap { max-width: 480px; }
 @media (prefers-reduced-motion:reduce) {
   .arena-ui-header *, .arena-ready .arena-stagger { animation:none !important; transition:none !important; }
 }
+
+/* Estados realmente vacíos y controles opcionales: no los deja visibles una clase flex/grid. */
+[hidden] { display:none !important; }
+@media (max-width:600px) {
+  .arena-ui-header[data-live-status="idle"] .arena-header-ticker { display:none; }
+  .arena-home-hero > div:first-child > div:last-child:has(> a[hidden]) { grid-template-columns:1fr; }
+  .arena-simple-footer { flex-direction:column; }
+}

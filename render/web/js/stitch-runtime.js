@@ -88,15 +88,16 @@
     const ticker = $("#arena-ticker-text", header);
     if (ticker) {
       ticker.textContent = d.tournament
-        ? `${d.tournament.name} · 16 EQUIPOS · PREMIO ₡ ${number(d.tournament.prize)} · ${d.finalized}/15 PARTIDOS`
-        : "BRACKET ARENA 2026 · LAS ESTADÍSTICAS APARECERÁN AL INICIAR EL TORNEO";
+        ? `${d.tournament.name} · ${d.finalized}/15 partidos`
+        : "Aún no hay torneo";
+      header.dataset.liveStatus = d.live?.phase === "PLAYING" || d.live?.phase === "BREAK" ? "live" : "idle";
     }
     const status = $("#arena-ticker-status", header);
     if (status) {
       status.textContent = d.live?.phase === "PLAYING"
         ? "● EN VIVO" : d.live?.phase === "BREAK"
           ? "DESCANSO" : d.tournament?.status === "FINALIZADO"
-            ? "TORNEO FINALIZADO" : d.tournament ? "TORNEO ACTIVO" : "TEMPORADA 2026";
+            ? "TORNEO FINALIZADO" : d.tournament ? "TORNEO ACTIVO" : "SIN TORNEO";
     }
     $$("[data-arena-theme]", header).forEach((button) => {
       button.onclick = () => setTheme(button.dataset.arenaTheme);
@@ -169,15 +170,23 @@
       const ps = $$("p", hero);
       if (ps[0])
         ps[0].textContent = t
-          ? "TORNEO " + t.status"
+          ? "TORNEO " + t.status
           : "TEMPORADA 2026 · PRÓXIMA EDICIÓN";
       if (ps[1])
         ps[1].textContent = t
           ? "Eliminación directa · 16 equipos · 4 rondas."
           : "Los equipos y resultados aparecerán al iniciar el torneo.";
+      // Evita repetir estados vacíos en tres paneles; reaparecen cuando hay datos.
+      const hasResults = d.finalized > 0;
+      if (final) final.hidden = !t;
+      if (feat) feat.hidden = !t || !hasResults;
+      if (leaders) leaders.hidden = !t || !hasResults;
       const links = $$("a", hero);
       if (links[0]) links[0].href = go("cuadro");
-      if (links[1]) links[1].href = "#resultados-recientes";
+      if (links[1]) {
+        links[1].href = "#resultados-recientes";
+        links[1].hidden = !hasResults;
+      }
       // La imagen de la copa y el diseño negro de Stitch permanecen exactamente igual.
       const content = hero.textContent || "";
       const whiteNodes = locateText(hero, "COPA PREMIER 2026");
@@ -886,8 +895,8 @@
       const label = $("#scores-label");
       if (label)
         label.textContent = scores
-          ? "Ocultar Marcadores (Modo Spoiler)"
-          : "Mostrar Marcadores";
+          ? "Ocultar marcadores"
+          : "Mostrar marcadores";
     });
     const input = $("#bracket-search");
     input?.addEventListener("input", () => {
