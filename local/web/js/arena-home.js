@@ -29,7 +29,12 @@
   function section(id,html) {
     const el=$("arena-home-"+id); if(!el)return;
     if(!html){el.hidden=true;return;}
-    if(cache.get(id)!==html){el.innerHTML=html;cache.set(id,html);}
+    if(cache.get(id)!==html){
+      const active=document.activeElement;
+      const href=active&&el.contains(active)&&active.tagName==="A"?active.getAttribute("href"):null;
+      el.innerHTML=html;cache.set(id,html);
+      if(href){Array.from(el.querySelectorAll("a")).find(a=>a.getAttribute("href")===href)?.focus({preventScroll:true});}
+    }
     el.hidden=false;
   }
   function hero(s) {
@@ -209,6 +214,14 @@
     const id=s.tournament?.id??null,filter=$("arena-home-round-filter");
     if(id!==tournamentId){tournamentId=id;if(filter)filter.value="all";cache.delete("result-list-order");}
     if(filter&&!filterBound){filter.addEventListener("change",results);filterBound=true;}
+    // Keep DOM/tab order aligned with visual reading order; move only on state-family change.
+    const registrationNode=$("arena-home-registration"), upcomingNode=$("arena-home-upcoming");
+    if(registrationNode&&upcomingNode){
+      const active=document.activeElement,restore=registrationNode.contains(active)?active:null;
+      if(s.state==="EMPTY"&&upcomingNode.nextElementSibling!==registrationNode)upcomingNode.after(registrationNode);
+      else if(s.state!=="EMPTY"&&host.lastElementChild!==registrationNode)host.append(registrationNode);
+      if(restore&&document.activeElement!==restore)restore.focus({preventScroll:true});
+    }
     section("hero",hero(s));
     section("overview",overview(s));
     section("registration",registration(s));
