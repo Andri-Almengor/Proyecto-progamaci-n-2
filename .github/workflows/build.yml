@@ -307,8 +307,11 @@ jobs:
           service="${{ job.services.postgres.id }}"
           docker exec -i "$service" psql -U bracket_ci -d torneos -v ON_ERROR_STOP=1 < render/web/WEB-INF/postgres-schema.sql
           docker exec -i "$service" psql -U bracket_ci -d torneos -v ON_ERROR_STOP=1 < render/web/WEB-INF/postgres-schema.sql
-          docker exec "$service" psql -U bracket_ci -d torneos -c \
-            'INSERT INTO users(full_name,email,password_hash,role) VALUES ('"'Administrador CI','admin@torneo.local','pbkdf2_sha256$210000$x2IbTQIHnbhTkOV8I6kUug==$VbyecpPh3SlMoIB/isclwFCkWGzVxQcOweMf0odDrgQ=','ADMIN'"')'
+          docker exec -i "$service" psql -U bracket_ci -d torneos -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO users(full_name,email,password_hash,role)
+          VALUES ('Administrador CI','admin@torneo.local',
+            'pbkdf2_sha256$210000$x2IbTQIHnbhTkOV8I6kUug==$VbyecpPh3SlMoIB/isclwFCkWGzVxQcOweMf0odDrgQ=','ADMIN');
+          SQL
           tables=$(docker exec "$service" psql -U bracket_ci -d torneos -At -c \
             "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")
           test "$tables" = 10
