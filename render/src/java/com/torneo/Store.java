@@ -9,7 +9,7 @@ import java.util.*;
 /**
  * Repositorio de datos y reglas transaccionales del torneo eliminatorio.
  *
- * <p>El acceso a MySQL se realiza con PreparedStatement y try-with-resources. Las operaciones que
+ * <p>El acceso a PostgreSQL se realiza con PreparedStatement y try-with-resources. Las operaciones que
  * asignan cupos o actualizan partidos usan transacciones para evitar resultados incompletos o
  * aprobaciones simultáneas.
  */
@@ -24,7 +24,7 @@ public final class Store {
                         c.prepareStatement(
                                 "SELECT lock_id FROM system_lock WHERE lock_id=1 FOR UPDATE");
                 ResultSet r = p.executeQuery()) {
-            if (!r.next()) throw new SQLException("Falta la fila de control del torneo en MySQL.");
+            if (!r.next()) throw new SQLException("Falta la fila de control del torneo en PostgreSQL.");
         }
     }
 
@@ -131,7 +131,7 @@ public final class Store {
         return rs.wasNull() ? null : value;
     }
 
-    /** Estado para renderizar la pantalla sin que cada JSP consulte MySQL. */
+    /** Estado para renderizar la pantalla sin que cada JSP consulte PostgreSQL. */
     public static final class State {
         public Tournament tournament;
         public final List<Team> teams = new ArrayList<>();
@@ -156,7 +156,7 @@ public final class Store {
     public static User login(String email, String password) throws SQLException {
         String sql =
                 "SELECT id, full_name, email, role, password_hash FROM users WHERE email = ? AND"
-                    + " active = 1";
+                    + " active = TRUE";
         try (Connection c = DB.open();
                 PreparedStatement p = c.prepareStatement(sql)) {
             p.setString(1, email == null ? "" : email.trim().toLowerCase(Locale.ROOT));
@@ -514,7 +514,7 @@ public final class Store {
                                 "SELECT m.*, a.name a_name, b.name b_name, a.shield_url a_shield,"
                                     + " b.shield_url b_shield FROM matches m LEFT JOIN teams a ON"
                                     + " a.id=m.team_a_id LEFT JOIN teams b ON b.id=m.team_b_id"
-                                    + " WHERE m.id=? FOR UPDATE")) {
+                                    + " WHERE m.id=? FOR UPDATE OF m")) {
                     p.setLong(1, matchId);
                     try (ResultSet r = p.executeQuery()) {
                         if (r.next()) match = new Match(r);
