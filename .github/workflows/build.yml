@@ -302,6 +302,7 @@ jobs:
           ! grep -q 'mysql-connector-j' render/pom.xml
           sh -n render/docker/entrypoint.sh
           node --check render/web/js/stitch-runtime.js
+          node render/scripts/test-stitch-selectors.cjs
           node --check render/web/js/arena-pitch.js
           node --check render/web/js/arena-icons.js
           node render/scripts/test-team-selector.cjs
@@ -365,6 +366,14 @@ jobs:
           done
           test "$ready" = 1
           grep -q ok /tmp/pg-health
+          # El puerto de apagado nunca debe estar abierto en Render.
+          docker exec bracket-pg-ci grep -Eq '<Server[[:space:]][^>]*port="-1"' /usr/local/tomcat/conf/server.xml
+          docker exec bracket-pg-ci grep -Fq 'port="10081" address="0.0.0.0" protocol="HTTP/1.1"' /usr/local/tomcat/conf/server.xml
+          if timeout 2 bash -c 'echo > /dev/tcp/127.0.0.1/8005' 2>/dev/null; then
+            echo 'Puerto de apagado 8005 abierto inesperadamente'
+            exit 1
+          fi
+
           curl -fsS 'http://127.0.0.1:10081/arena-data' -o /tmp/pg-data.json
           python3 - <<'PY'
           import json

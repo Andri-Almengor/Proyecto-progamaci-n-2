@@ -28,6 +28,16 @@ const summaryCards = Array.from({ length: 4 }, element);
 sections[0].querySelectorAll = (selector) =>
   selector === ":scope > div" ? summaryCards : [];
 sections[2].children = [element(), element()];
+const quickAdd = element(), quickForm = element();
+const quickFields = [element(), element(), element()];
+quickFields[0].type = "hidden";
+quickFields[1].type = "text";
+quickFields[2].type = "submit";
+quickAdd.querySelector = (q) => q === "form" ? quickForm : null;
+quickForm.querySelector = (q) => q === "input, button" ? quickFields[0] : null;
+quickForm.querySelectorAll = (q) => q === "input, button" ? quickFields : [];
+sections[3].querySelector = (q) => q === "#arena-quick-add-team" ? quickAdd : null;
+
 let matchCards = [];
 const main = element();
 main.querySelectorAll = (selector) =>
@@ -53,6 +63,17 @@ assert.doesNotThrow(() => window.__arenaTest.drawAdmin(payload),
   "Administración debe renderizar sin usar .filter sobre un Element");
 assert.match(summaryCards[0].innerHTML, /Inscripción Oficial/);
 assert.match(sections[2].children[1].innerHTML, /AÚN NO HAY TORNEO ACTIVO/);
+assert.equal(quickFields[0].disabled, undefined, "El token CSRF sigue habilitado");
+assert.equal(quickFields[1].disabled, false, "El formulario permite agregar clubes");
+assert.equal(quickFields[2].disabled, false);
+assert.doesNotThrow(() => window.__arenaTest.drawAdmin({...payload,
+  tournament: {status: "ACTIVO", name: "Torneo de prueba"}}));
+assert.equal(quickFields[1].disabled, true, "El alta se bloquea durante el torneo");
+assert.equal(quickFields[2].disabled, true);
+assert.equal(quickFields[0].disabled, undefined);
+assert.doesNotThrow(() => window.__arenaTest.drawAdmin(payload));
+assert.equal(quickFields[1].disabled, false);
+
 
 // Una transmisión actualiza ambos equipos y el marcador del cuadro público.
 function row() {

@@ -20,8 +20,15 @@ if [ "${port}" -lt 1024 ] || [ "${port}" -gt 65535 ]; then
 fi
 
 server_xml="${CATALINA_HOME:-/usr/local/tomcat}/conf/server.xml"
-sed -i "s/port=\"8080\" protocol=\"HTTP\/1.1\"/port=\"${port}\" protocol=\"HTTP\/1.1\"/" "${server_xml}"
-if ! grep -Fq "port=\"${port}\" protocol=\"HTTP/1.1\"" "${server_xml}"; then
+# Render detecta los puertos abiertos; no debe sondear el socket de apagado.
+# Docker detiene Tomcat con SIGTERM, sin necesitar el puerto 8005.
+sed -i -E '/<Server[[:space:]]/s/port="[^"]*"/port="-1"/' "$server_xml"
+if ! grep -Eq '<Server[[:space:]][^>]*port="-1"' "$server_xml"; then
+  echo "ERROR: no fue posible deshabilitar el puerto de apagado de Tomcat" >&2
+  exit 1
+fi
+sed -i "s/port=\"8080\" protocol=\"HTTP\/1.1\"/port=\"${port}\" address=\"0.0.0.0\" protocol=\"HTTP\/1.1\"/" "${server_xml}"
+if ! grep -Fq "port=\"${port}\" address=\"0.0.0.0\" protocol=\"HTTP/1.1\"" "${server_xml}"; then
   echo "ERROR: no fue posible configurar el puerto HTTP de Tomcat" >&2
   exit 1
 fi

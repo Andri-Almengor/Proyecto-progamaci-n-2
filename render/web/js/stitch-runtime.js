@@ -1265,7 +1265,7 @@
     }
     if (registry) {
       const quickAdd = $("#arena-quick-add-team", registry);
-      const quickForm = $("form", quickAdd);
+      const quickForm = quickAdd ? $("form", quickAdd) : null;
       if (quickForm) {
         $("input, button", quickForm).forEach((element) => {
           if (element.type !== "hidden") element.disabled = active;
