@@ -240,9 +240,9 @@
     }
     if (kpis) {
       const cards = $$("div.grid > div", kpis);
-      const part = t ? 16 : d.approved;
+      const part = t ? 16 : d.teams.length;
       const values = [
-        [part, "Equipos clasificados"],
+        [part, t ? "Equipos participantes" : "Clubes disponibles para inscripción"],
         [t ? 15 : 0, "Partidos programados"],
         [
           d.finalized,
@@ -255,8 +255,15 @@
       ];
       cards.slice(0, 4).forEach((card, i) => {
         const p = $$("p", card);
+        if (i === 0 && p.length) p[0].textContent = t
+          ? "EQUIPOS PARTICIPANTES" : "CLUBES REGISTRADOS";
         if (p.length > 1) p[1].textContent = number(values[i][0]);
         if (p.length > 2) p[2].textContent = values[i][1];
+        if (i === 2) {
+          locateText(card, "80% AVANCE").forEach((label) => {
+            label.textContent = (t ? Math.round(d.finalized / 15 * 100) : 0) + "% AVANCE";
+          });
+        }
       });
     }
     if (final) {
