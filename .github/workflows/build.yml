@@ -192,6 +192,10 @@ jobs:
               assert corrupted not in page, "Caracteres dañados: " + corrupted
           PY
 
+      - name: Preparar Chromium para pruebas responsive
+        run: |
+          npm install --prefix "$RUNNER_TEMP/bracket-browser" playwright@1.51.1 --no-audit --no-fund
+          "$RUNNER_TEMP/bracket-browser/node_modules/.bin/playwright" install chromium
       - name: Smoke-test public match report with statistics
         run: |
           base='http://127.0.0.1:8080/BracketArena/app'
@@ -219,6 +223,10 @@ jobs:
           grep -q 'id="arena-pitch"' /tmp/partido-report.html
           grep -q 'id="arena-event-markers"' /tmp/partido-report.html
           grep -q 'arena-pitch.js?v=2026-12-03-responsive-r9' /tmp/partido-report.html
+          ARENA_TEST_URL=http://127.0.0.1:8080/BracketArena \
+          ARENA_TEST_EMAIL=admin@torneo.local ARENA_TEST_PASSWORD='AdminExamen2026!' \
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/bracket-browser/node_modules/playwright" \
+            node ../tools/test-responsive.cjs
 
       - name: Smoke-test dynamic JSON endpoint and local Stitch assets
         run: |
@@ -346,6 +354,10 @@ jobs:
             exit 1
           fi
           grep -q DB_HOST /tmp/pg-secrets.log
+      - name: Preparar Chromium para pruebas responsive
+        run: |
+          npm install --prefix "$RUNNER_TEMP/bracket-browser" playwright@1.51.1 --no-audit --no-fund
+          "$RUNNER_TEMP/bracket-browser/node_modules/.bin/playwright" install chromium
       - name: Arranque automático con una base vacía y persistencia tras reinicio
         run: |
           set -euo pipefail
@@ -400,6 +412,10 @@ jobs:
           grep -q 'Gestor de Inscripciones y Solicitudes' /tmp/pg-admin.html
           curl -fsS 'http://127.0.0.1:10081/js/arena-pitch.js' -o /tmp/pg-pitch.js
           grep -q window.ArenaPitch /tmp/pg-pitch.js
+          ARENA_TEST_URL=http://127.0.0.1:10081 \
+          ARENA_TEST_EMAIL=admin@ci.local ARENA_TEST_PASSWORD=CISecretPassword1234 \
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/bracket-browser/node_modules/playwright" \
+            node tools/test-responsive.cjs
           docker stop bracket-pg-ci
           docker run -d --rm --name bracket-pg-ci --network host \
             -e PORT=10081 -e DB_HOST=127.0.0.1 -e DB_NAME=torneos_bootstrap \

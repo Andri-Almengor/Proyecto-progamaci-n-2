@@ -1,0 +1,137 @@
+// Prueba real de navegador en el servidor de CI, nunca en producción.
+// Requiere Playwright y las credenciales ficticias de la base de pruebas.
+"use strict";
+const assert = require("node:assert/strict");
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+
+const base = process.env.ARENA_TEST_URL;
+const email = process.env.ARENA_TEST_EMAIL;
+const password = process.env.ARENA_TEST_PASSWORD;
+const widths = [320, 390, 768, 1024, 1366];
+if (!base || !email || !password) throw new Error("Faltan variables del servidor CI");
+const origin = new URL(base).origin;
+if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
+  throw new Error("La prueba solo se permite en el servidor de CI local");
+
+(async () => {
+  const browser = await chromium.launch({headless:true});
+  try {
+    const ctx = await browser.newContext({viewport:{width:390,height:844}, reducedMotion:"reduce"});
+    // Simular una conexión sin acceso a fuentes/recursos de terceros.
+    await ctx.route("**/*", route => {
+      const url = route.request().url();
+      return /^https?:/.test(url) && new URL(url).origin !== origin
+        ? route.abort() : route.continue();
+    });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("dialog", dialog => dialog.accept());
+    async function ready(view) {
+      await page.goto(base + "/app?view=" + view,{waitUntil:"domcontentloaded"});
+      await page.locator("body.arena-ready").waitFor({timeout:25000});
+      assert.equal(await page.getByText("NO SE PUDIERON CARGAR LOS DATOS DEL TORNEO",{exact:true}).count(),0,
+        "Error de renderizado en " + view);
+      assert.deepEqual(errors, [], "Excepciones JavaScript en " + view);
+    }
+    async function geometry(view,width) {
+      const bad = await page.evaluate(() => {
+        const visible = e => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden";
+        const selectors = [
+          ".arena-header-top", ".arena-brand", ".arena-header-actions", ".arena-navbar",
+          ".arena-nav-link", ".arena-page-heading", ".arena-create-wrap", ".arena-auth-wrap",
+          ".arena-mobile-bracket", ".arena-mobile-match", ".arena-admin-tools",
+          ".arena-admin-match", "#teams-registry-table", ".arena-team-card",
+          ".arena-pitch-field", ".arena-playback-controls", ".arena-match-scoreboard",
+          ".arena-home-hero", ".arena-home-trophy", ".arena-simple-footer"
+        ];
+        const width = document.documentElement.clientWidth;
+        return Array.from(document.querySelectorAll(selectors.join(","))).filter(visible)
+          .map(e=>({name:e.id||String(e.className).split(" ")[0],
+            left:e.getBoundingClientRect().left,right:e.getBoundingClientRect().right}))
+          .filter(e=>e.left < -2 || e.right > width + 2);
+      });
+      assert.deepEqual(bad, [], "Componentes fuera de pantalla: " + view + " " + width + "px");
+      const nav = await page.locator(".arena-nav-link").evaluateAll(es =>
+        es.map(e => ({height:e.getBoundingClientRect().height, width:e.getBoundingClientRect().width})));
+      assert.ok(nav.every(e=>e.height >= 40 && e.width > 0),"Navegación táctil no disponible");
+    }
+    async function check(view,width,selector) {
+      await page.setViewportSize({width,height:width<600?844:900});
+      await ready(view);
+      if (selector) assert.ok(await page.locator(selector).first().isVisible(),"No se ve " + selector + " en " + view);
+      await geometry(view,width);
+      console.log("OK viewport",width,view);
+    }
+    async function data() {
+      const response = await page.request.get(base + "/arena-data");
+      assert.ok(response.ok());
+      const result = await response.json();
+      assert.equal(result.ok,true);
+      return result;
+    }
+
+    // Vistas públicas: no se exponen opciones del administrador.
+    for (const width of widths) {
+      for (const [view,selector] of [
+        ["inicio",".arena-home-hero"],["cuadro","#arena-mobile-bracket"],
+        ["equipos","#arena-teams-list"],["login","#arena-auth-form"],["registro","#arena-auth-form"]
+      ]) {
+        await check(view,width,selector);
+        assert.equal(await page.locator(".arena-navbar [data-path='admin']").count(),0);
+      }
+    }
+    await page.setViewportSize({width:390,height:844});
+    await ready("login");
+    await page.locator("#arena-auth-form input[name=email]").fill(email);
+    await page.locator("#arena-auth-form input[name=password]").fill(password);
+    await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),page.locator("#arena-auth-form button[type=submit]").click()]);
+    await page.locator("body.arena-ready").waitFor({timeout:25000});
+    assert.ok((await data()).user?.admin,"El inicio de sesión de prueba no autenticó ADMIN");
+    for (const width of widths) {
+      await check("admin",width,"#arena-quick-add-team");
+      await check("crear",width,"#arena-create-form");
+      assert.equal(await page.locator("#arena-create-team-list input:checked").count(),0);
+      await page.locator("#arena-pick-random").click();
+      assert.equal(await page.locator("#arena-create-team-list input:checked").count(),16);
+      // El sorteo debe seguir siendo editable.
+      const checked = page.locator("#arena-create-team-list input:checked").first();
+      const id = await checked.getAttribute("value");
+      await checked.uncheck();
+      await page.locator("#arena-create-team-list input:not(:checked):not([value='"+id+"'])").first().check();
+      assert.equal(await page.locator("#arena-create-team-list input:checked").count(),16);
+    }
+
+    // PostgreSQL arranca vacío: crear una edición de prueba para revisar replay.
+    // En MySQL ya hay una edición finalizada por TournamentFlowTest.
+    let payload = await data();
+    if (!payload.matches.some(m=>m.done)) {
+      await ready("crear");
+      await page.locator('#arena-create-form input[name=name]').fill("Copa responsive CI");
+      await page.locator('#arena-create-form input[name=start]').fill("2026-12-03");
+      await page.locator('#arena-create-form input[name=end]').fill("2027-01-03");
+      await page.locator("#arena-pick-random").click();
+      await page.locator('#arena-create-form input[value="INSTANT"]').check();
+      await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded",timeout:60000}),page.locator("#arena-create-form button[type=submit]").click()]);
+      await page.locator("body.arena-ready").waitFor({timeout:25000});
+      payload = await data();
+    }
+    const match = payload.matches.find(m=>m.done);
+    assert.ok(match,"No hay partido de prueba finalizado");
+    for (const width of widths) {
+      await check("partido&id="+match.id,width,"#arena-pitch");
+      assert.equal(await page.locator(".arena-pitch-player").count(),22);
+      assert.ok(await page.locator("#btn-play").isVisible());
+      await check("cuadro",width,"#arena-mobile-bracket");
+      assert.ok(await page.locator("[data-mobile-match]").count()>0);
+    }
+    await page.setViewportSize({width:1600,height:1000});
+    await ready("cuadro");
+    assert.ok(await page.locator("#bracket-viewport").isVisible(),"El panorama de escritorio debe conservarse");
+    assert.equal(await page.locator("#arena-mobile-bracket").isVisible(),false);
+    assert.deepEqual(errors,[]);
+    console.log("OK: navegación, las ocho páginas, 5 anchos táctiles, selección editable y replay.");
+  } finally {
+    await browser.close();
+  }
+})().catch(e=>{console.error(e);process.exitCode=1;});
