@@ -1,0 +1,117 @@
+package com.torneo;
+
+import jakarta.servlet.ServletContextEvent;
+import jakarta.servlet.ServletContextListener;
+import jakarta.servlet.annotation.WebListener;
+
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Statement;
+import java.util.Locale;
+
+/**
+ * Inicialización idempotente exclusivamente para la distribución Render.
+ * Crea tablas PostgreSQL y una cuenta administrativa con secreto externo.
+ * Nunca borra tablas, reinicia estadísticas ni publica credenciales de prueba.
+ */
+@WebListener
+public final class DatabaseBootstrap implements ServletContextListener {
+    private static final String SCHEMA = "/WEB-INF/postgres-schema.sql";
+    private static final String[] TEAM_NAMES = {
+        "Leones del Valle", "Aguilas Doradas FC", "Halcones del Sur",
+        "Toros de Acero", "Pumas de la Montana", "Titanes del Norte",
+        "Guerreros del Sol", "Panteras Negras", "Rayos de Occidente",
+        "Dragones Rojos", "Lobos de la Capital", "Centuriones FC",
+        "Huracanes del Pacifico", "Deportivo Olimpo", "Fenix United",
+        "Estrellas del Caribe", "Academia Aurora", "Atletico Horizonte",
+        "Union Esmeralda", "Real Tempestad"
+    };
+
+    @Override
+    public void contextInitialized(ServletContextEvent event) {
+        String email = System.getenv("ADMIN_EMAIL");
+        String password = System.getenv("ADMIN_PASSWORD");
+        if (email == null || email.isBlank() || password == null || password.length() < 12) {
+            throw new IllegalStateException(
+                    "Configurá ADMIN_EMAIL y ADMIN_PASSWORD (mínimo 12 caracteres) en Render.");
+        }
+        email = email.trim().toLowerCase(Locale.ROOT);
+        if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+            throw new IllegalStateException("ADMIN_EMAIL no tiene formato válido.");
+        }
+        try (InputStream input = event.getServletContext().getResourceAsStream(SCHEMA)) {
+            if (input == null) throw new IllegalStateException("Falta el esquema PostgreSQL en el WAR.");
+            String schema = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            try (Connection connection = DB.open()) {
+                connection.setAutoCommit(false);
+                try {
+                    // Evita carreras entre dos despliegues que comparten la misma base.
+                    try (Statement sql = connection.createStatement()) {
+                        sql.execute("SELECT pg_advisory_xact_lock(20261203)");
+                        for (String part : schema.split(";")) {
+                            if (!part.isBlank()) sql.execute(part);
+                        }
+                    }
+                    long adminId = ensureAdmin(connection, email, password);
+                    if ("true".equalsIgnoreCase(System.getenv("SEED_DEMO"))) {
+                        seedDemoIfEmpty(connection, adminId);
+                    }
+                    connection.commit();
+                    event.getServletContext().log("BracketArena PostgreSQL: esquema listo.");
+                } catch (Exception error) {
+                    connection.rollback();
+                    throw error;
+                }
+            }
+        } catch (Exception error) {
+            throw new IllegalStateException(
+                    "Error inicializando PostgreSQL; revisá las variables y permisos del servicio Render.", error);
+        }
+    }
+
+    private static long ensureAdmin(Connection connection, String email, String password)
+            throws Exception {
+        // ON CONFLICT preserva contraseñas ya cambiadas y cuentas existentes.
+        try (PreparedStatement statement = connection.prepareStatement(
+                "INSERT INTO users (full_name, email, password_hash, role) " +
+                "VALUES ('Administrador del Torneo', ?, ?, 'ADMIN') ON CONFLICT (email) DO NOTHING")) {
+            statement.setString(1, email);
+            statement.setString(2, Passwords.hash(password));
+            statement.executeUpdate();
+        }
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT id, role FROM users WHERE email=?")) {
+            statement.setString(1, email);
+            try (ResultSet rows = statement.executeQuery()) {
+                if (!rows.next() || !"ADMIN".equals(rows.getString("role"))) {
+                    throw new IllegalStateException(
+                            "ADMIN_EMAIL pertenece a una cuenta sin permisos ADMIN.");
+                }
+                return rows.getLong("id");
+            }
+        }
+    }
+
+    private static void seedDemoIfEmpty(Connection connection, long adminId)
+            throws Exception {
+        try (Statement statement = connection.createStatement();
+             ResultSet teams = statement.executeQuery("SELECT COUNT(*) FROM teams")) {
+            teams.next();
+            if (teams.getLong(1) != 0) return; // No altera inscripciones existentes.
+        }
+        try (PreparedStatement p = connection.prepareStatement(
+                "INSERT INTO teams (name, shield_url, phone, owner_id, status) " +
+                "VALUES (?, '', '00000000', ?, ?) ON CONFLICT (name) DO NOTHING")) {
+            for (int index = 0; index < TEAM_NAMES.length; index++) {
+                p.setString(1, TEAM_NAMES[index]);
+                p.setLong(2, adminId);
+                p.setString(3, index < 16 ? "APROBADO" : "PENDIENTE");
+                p.addBatch();
+            }
+            p.executeBatch();
+        }
+    }
+}
