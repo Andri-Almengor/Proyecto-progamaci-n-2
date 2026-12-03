@@ -58,3 +58,6 @@ Desde la raíz, `python tools/sync_to_render.py --check` verifica que los archiv
 ## Inicio dinámico: actualización
 
 Respaldá PostgreSQL antes del despliegue. `DatabaseBootstrap` agrega las columnas de modalidad y origen mediante `ADD COLUMN IF NOT EXISTS`. Conservá cuentas y resultados; verificá `/health`, `/arena-data` e Inicio. [Guía de entrega](../docs/INICIO_DINAMICO_ENTREGA.md). No ejecutar scripts MySQL en PostgreSQL.
+
+## Registro disciplinario
+Finalizar la transmisión activa antes del despliegue. El bootstrap PostgreSQL amplía el tipo de evento y añade cobertura disciplinaria, conservando informes históricos. Nuevas simulaciones incluyen amarillas y rojas directas.

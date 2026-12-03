@@ -547,3 +547,7 @@ html.dark #arena-home .home-editorial-lower .home-page-button[aria-current="page
  #arena-home .home-editorial-lower .home-page-controls{width:100%}
  #arena-home .home-editorial-lower .home-page-button{min-width:44px;padding:.45rem .5rem}
 }
+
+#arena-home .home-event-card{display:inline-block;width:13px;height:19px;border-radius:2px;border:1px solid #0003}
+#arena-home .home-event-card.home-card-yellow{background:#eab308}
+#arena-home .home-event-card.home-card-red{background:#b91c1c}

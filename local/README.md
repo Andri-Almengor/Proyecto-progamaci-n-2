@@ -122,3 +122,6 @@ El encuentro finalizado se reproduce en una cancha 2D con 22 fichas, formaciones
 ## Actualización de Inicio dinámico
 
 Respaldá MySQL y detené Tomcat. Ejecutá con un administrador `database/migrations/upgrade_live_tournaments.sql` si falta la tabla de transmisión y `database/migrations/upgrade_tournament_modes.sql` antes de arrancar el nuevo WAR. Son incrementales; los históricos sin origen quedan como `UNKNOWN`. No ejecutes el instalador completo sobre una base existente. [Guía de entrega](../docs/INICIO_DINAMICO_ENTREGA.md).
+
+## Registro disciplinario
+Antes de actualizar una base existente, terminar toda transmisión activa, respaldar y detener Tomcat. Ejecutar `database/migrations/upgrade_discipline.sql` (MySQL). Conserva los informes previos sin inventar tarjetas. Las nuevas simulaciones registran amarillas y rojas directas; no cambian los marcadores.

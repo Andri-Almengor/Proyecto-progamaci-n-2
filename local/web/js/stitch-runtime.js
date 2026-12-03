@@ -351,6 +351,13 @@
 
   /** Dibuja las 15 posiciones y resultados del cuadro eliminatorio. */
   /** Estadísticas reales del cuadro, sin valores de ejemplo. */
+  function eventLabel(type) {
+    return ({GOL:"Gol",CAMBIO:"Sustitución",AMARILLA:"Tarjeta amarilla",ROJA:"Tarjeta roja"})[type]||"Evento";
+  }
+  function eventSymbol(type) {
+    if(type==="AMARILLA"||type==="ROJA")return '<i class="arena-discipline-card" data-card="'+type+'" aria-hidden="true"></i>';
+    return '<span class="material-symbols-outlined text-secondary text-lg">'+(type==="GOL"?"sports_soccer":"sync")+'</span>';
+  }
   function drawBracketSummary(d) {
     const summary = $("#arena-bracket-summary");
     if (!summary) return;
@@ -367,7 +374,10 @@
     const values = {
       goals: tournament && (done.length || live) && bracketScoresVisible ? String(d.totalGoals ?? total) : "—",
       average: tournament && done.length && bracketScoresVisible ? "Promedio " + (total / done.length).toFixed(2) + " por partido" : "—",
-      penalties: "—",
+      cards: tournament && bracketScoresVisible && d.discipline?.yellow!=null && d.discipline?.red!=null ? String(d.discipline.yellow+d.discipline.red) : "—",
+      cardDetails: tournament && bracketScoresVisible && d.discipline?.yellow!=null && d.discipline?.red!=null
+        ? d.discipline.yellow+" amarillas · "+d.discipline.red+" rojas"+(d.discipline.covered<d.discipline.expected?" (parcial)":"")
+        : "Sin datos disciplinarios",
       scorer: tournament && top && bracketScoresVisible ? top.player + " (" + top.team + ")" : "—",
       scorerGoals: tournament && top && bracketScoresVisible ? top.goals + " goles marcados" : "—",
       status: tournament ? (finished ? "Finalizado" : "Activo") : "—",
@@ -635,7 +645,7 @@
         ? matchEvents
             .map(
               (e) =>
-                `<div class="flex justify-between gap-2 border-b border-outline py-2 text-[11px]"><span class="text-secondary font-bold">${e.minute}' ${e.type}</span><span>${esc(e.player)} · ${esc(e.team)}</span></div>`,
+                `<div class="flex justify-between gap-2 border-b border-outline py-2 text-[11px]"><span class="text-secondary font-bold">${e.minute}' ${esc(eventLabel(e.type))}</span><span>${esc(e.player)} · ${esc(e.team)}</span></div>`,
             )
             .join("")
         : `<p class="p-3 text-sm">${inProgress ? "El partido está en juego. Los eventos aparecerán durante los próximos minutos." : m.done ? "No hay eventos disponibles" : "Este encuentro todavía no ha iniciado."}</p>`;
@@ -1059,11 +1069,8 @@
     if (tick) {
       tick.innerHTML = "";
     }
-    const eventRows = (m.report.events || []).map((e) => {
-      const icon = e.type === "GOL" ? "sports_soccer" : "sync",
-        word = e.type === "GOL" ? "GOL" : "Sustitución";
-      return `<div class="arena-live-event" data-event-minute="${e.minute}"><span class="arena-event-minute">${e.minute}'</span><span class="material-symbols-outlined text-secondary text-lg">${icon}</span><div><strong>${word} · ${esc(e.team)}</strong><small>${e.type === "GOL" ? esc(e.player) : `Sale ${esc(e.outgoing)} · Entra ${esc(e.player)}`}</small></div></div>`;
-    });
+    const eventRows = (m.report.events || []).map((e) =>
+      '<div class="arena-live-event" data-event-minute="'+esc(e.minute)+'"><span class="arena-event-minute">'+esc(e.minute)+'′</span>'+eventSymbol(e.type)+'<div><strong>'+esc(eventLabel(e.type))+' · '+esc(e.team)+'</strong><small>'+(e.type==="CAMBIO"?"Sale "+esc(e.outgoing)+" · Entra "+esc(e.player):esc(e.player))+'</small></div></div>');
     if (tick)
       tick.innerHTML =
         eventRows.join("") ||
@@ -1106,6 +1113,9 @@
       ["corners", "cornersA", "cornersB"],
       ["fouls", "foulsA", "foulsB"],
     ];
+    const cardStats=document.createElement("div");
+    cardStats.className="arena-discipline-match-stats";
+    stats?.appendChild(cardStats);
     function chooseHalf(which) {
       const half =
         which === 1
@@ -1114,6 +1124,9 @@
             ? m.report.second
             : m.report.total;
       if (!half) return;
+      cardStats.innerHTML=m.report.disciplineRecorded
+        ? '<div>'+eventSymbol("AMARILLA")+'<span>Amarillas</span><strong>'+esc(half.yellowA)+' – '+esc(half.yellowB)+'</strong></div><div>'+eventSymbol("ROJA")+'<span>Rojas</span><strong>'+esc(half.redA)+' – '+esc(half.redB)+'</strong></div>'
+        : '<p>Este informe histórico no registra tarjetas.</p>';
       for (const [id, ka, kb] of statNames) {
         const aVal = half[ka] ?? 0,
           bVal = half[kb] ?? 0,
@@ -1154,14 +1167,14 @@
         (m.report.events || []).map((event) => {
           const minute = Math.max(0, Math.min(90, Number(event.minute) || 0));
           const goal = event.type === "GOL";
-          const label = minute + "' " + (goal ? "Gol" : "Cambio") +
+          const label = minute + "' " + eventLabel(event.type) +
             " · " + (event.team || "");
           return '<button type="button" class="arena-replay-marker absolute -top-4 -ml-2 w-4 h-4 rounded-full flex items-center justify-center" ' +
             'style="left:' + (minute / 90 * 100).toFixed(2) + '%;background:' +
-            (goal ? '#d97706' : '#374151') + ';color:#fff" data-minute="' + minute +
+            (goal ? '#d97706' : event.type==='AMARILLA'?'#c79900':event.type==='ROJA'?'#b91c1c':'#374151') + ';color:#fff" data-minute="' + minute +
             '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' +
             '<span class="material-symbols-outlined text-[11px]">' +
-            (goal ? "sports_soccer" : "sync") + '</span></button>';
+            (goal ? "sports_soccer" : event.type==="AMARILLA"||event.type==="ROJA"?"warning":"sync") + '</span></button>';
         }).join("");
       $$(".arena-replay-marker", markers).forEach((button) =>
         button.addEventListener("click", () => {
@@ -1556,7 +1569,7 @@
       '<div class="arena-live-metric"><small>' + esc(label) + '</small><strong>' +
       esc(home) + ' – ' + esc(away) + '</strong></div>';
     const events = (live.events || []).slice(-6).reverse().map((event) =>
-      '<span>' + esc(event.minute) + "' " + esc(event.type) + " · " +
+      '<span>' + esc(event.minute) + "' " + esc(eventLabel(event.type)) + " · " +
       esc(event.side === "A" ? match.aName : match.bName) + " · " +
       esc(event.player) + '</span>').join("<br>");
     panel.innerHTML =
@@ -1573,9 +1586,10 @@
       metric("Tiros", total("shotsA"), total("shotsB")) +
       metric("Tiros al arco", total("onA"), total("onB")) +
       metric("Faltas", total("foulsA"), total("foulsB")) +
+      (live.disciplineRecorded?metric("Amarillas",total("yellowA"),total("yellowB"))+metric("Rojas",total("redA"),total("redB")):"") +
       metric("Córners", total("cornersA"), total("cornersB")) +
       '</div><div class="arena-live-events">' +
-      (events || 'Aún no hay goles ni sustituciones.') +
+      (events || 'Aún no hay eventos.') +
       '</div><p class="mt-2"><a href="' + go("cuadro", "&focusMatch=" + match.id) +
       '">Ver en el cuadro completo</a> · Datos simulados</p>';
   }

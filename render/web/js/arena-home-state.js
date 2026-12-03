@@ -17,13 +17,13 @@ function liveMetrics(live,minute) {
   };
   return [
     {key:"possession",label:"Posesión",a:possession("A"),b:possession("B"),percent:true},
-    ...[["passes","Pases"],["shots","Tiros"],["on","Tiros al arco"],["dangerous","Ataques peligrosos"],["corners","Córners"],["fouls","Faltas"]].map(([key,label])=>({key,label,a:sum(key+"A"),b:sum(key+"B")}))
+    ...[["passes","Pases"],["shots","Tiros"],["on","Tiros al arco"],["dangerous","Ataques peligrosos"],["corners","Córners"],["fouls","Faltas"],["yellow","Amarillas"],["red","Rojas"]].map(([key,label])=>({key,label,a:sum(key+"A"),b:sum(key+"B")}))
   ];
 }
 // Aggregates only persisted final reports. Coverage is explicit per metric.
 function summarizeReports(matches,teamId=null) {
   const valid=v=>Number.isInteger(v)&&v>=0;
-  const fields=["passes","shots","on","dangerous","corners","fouls"];
+  const fields=["passes","shots","on","dangerous","corners","fouls","yellow","red"];
   const aggregate=Object.fromEntries(fields.map(k=>[k,{value:0,covered:0}]));
   let reports=0,reconstructed=0,possessionSum=0,possessionCovered=0,accuracyShots=0,accuracyOn=0,accuracyCovered=0;
   for(const m of matches){
@@ -98,7 +98,7 @@ function deriveHomeState(data) {
     first:live.first||null,second:live.second||null,metrics:liveMetrics(live,minute),
     events:(Array.isArray(live.events)?live.events:[]).filter(e=>positiveInt(e.minute)&&e.minute<=minute).sort((a,b)=>a.minute-b.minute)}:null;
   const registrationOpen=!active&&data.registrationOpen!==false;
-  return {state,tournament:t,summary,rounds,bestAttacks,winnerStats,runnerStats,finalReport,creationMode:validMode(t?.creationMode),completionMode,executionMode:current||next?"LIVE":active?"NORMAL":null,participants,participantCount:participants.length,registeredCount:teams.length,approvedCount:teams.filter(x=>x.status==="APROBADO").length,approvedTeams:teams.filter(x=>x.status==="APROBADO"),matches,finalized:done.length,totalMatches:matches.length,progress:matches.length?Math.round(done.length*100/matches.length):0,pending:matches.length-done.length,round:active?(current?.round||next?.round||matches.filter(m=>!m.done).sort((a,b)=>a.round-b.round)[0]?.round||null):null,finalizedGoals,liveGoals,totalGoals:finalizedGoals+liveGoals,averageGoals:done.length&&finalScores.length===done.length?finalizedGoals/done.length:null,totalFouls:t&&positiveInt(data.totalFouls)?data.totalFouls:null,liveMatch,breakInfo:next?{next,remainingSeconds:positiveInt(live.remainingSeconds)?live.remainingSeconds:null,breakSeconds:positiveInt(live.breakSeconds)&&live.breakSeconds>0?live.breakSeconds:null}:null,upcoming:ready.filter(m=>!idEq(m.id,current?.id)),results,lastResult:results[0]||null,final,finalState,champion:participants.find(x=>idEq(x.id,winnerId))||null,runnerUp:participants.find(x=>idEq(x.id,runnerId))||null,rankings:table,scorers,topScorers:scorers.filter(s=>s.goals===maxGoals),registrationOpen,user:data.user||null,ownedTeams:teams.filter(x=>x.ownedByUser===true)};
+  return {state,tournament:t,discipline:t&&data.discipline?data.discipline:null,summary,rounds,bestAttacks,winnerStats,runnerStats,finalReport,creationMode:validMode(t?.creationMode),completionMode,executionMode:current||next?"LIVE":active?"NORMAL":null,participants,participantCount:participants.length,registeredCount:teams.length,approvedCount:teams.filter(x=>x.status==="APROBADO").length,approvedTeams:teams.filter(x=>x.status==="APROBADO"),matches,finalized:done.length,totalMatches:matches.length,progress:matches.length?Math.round(done.length*100/matches.length):0,pending:matches.length-done.length,round:active?(current?.round||next?.round||matches.filter(m=>!m.done).sort((a,b)=>a.round-b.round)[0]?.round||null):null,finalizedGoals,liveGoals,totalGoals:finalizedGoals+liveGoals,averageGoals:done.length&&finalScores.length===done.length?finalizedGoals/done.length:null,totalFouls:t&&positiveInt(data.totalFouls)?data.totalFouls:null,liveMatch,breakInfo:next?{next,remainingSeconds:positiveInt(live.remainingSeconds)?live.remainingSeconds:null,breakSeconds:positiveInt(live.breakSeconds)&&live.breakSeconds>0?live.breakSeconds:null}:null,upcoming:ready.filter(m=>!idEq(m.id,current?.id)),results,lastResult:results[0]||null,final,finalState,champion:participants.find(x=>idEq(x.id,winnerId))||null,runnerUp:participants.find(x=>idEq(x.id,runnerId))||null,rankings:table,scorers,topScorers:scorers.filter(s=>s.goals===maxGoals),registrationOpen,user:data.user||null,ownedTeams:teams.filter(x=>x.ownedByUser===true)};
 }
 const api={deriveHomeState};
 if(typeof module==="object"&&module.exports)module.exports=api;else root.ArenaHomeState=api;
