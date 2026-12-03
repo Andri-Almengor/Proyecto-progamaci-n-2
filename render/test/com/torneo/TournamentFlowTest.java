@@ -155,6 +155,17 @@ public class TournamentFlowTest {
                     d.report.first.passesA + d.report.second.passesA, d.report.total().passesA);
         }
         assertThrows(Store.RuleException.class, Store::simulateRemaining);
+        // Edición mixta: un partido individual y los demás mediante simulación masiva.
+        Store.createTournament("Copa Mixta " + suffix, "", LocalDate.now(),
+                LocalDate.now().plusDays(10), BigDecimal.TEN, teamIds);
+        Store.Match firstMixed = Store.load().round(1).get(0);
+        Store.simulateMatch(firstMixed.id);
+        assertEquals("INDIVIDUAL", Store.loadMatchDetail(firstMixed.id).match.resultSource);
+        assertEquals(14, Store.simulateRemaining());
+        Store.State mixed = Store.load();
+        assertEquals("MANUAL", mixed.tournament.creationMode);
+        assertEquals(15, mixed.finalized);
+        assertEquals(14, mixed.matches.stream().filter(m -> "INSTANT".equals(m.resultSource)).count());
         // Tercera edición: transmisión real controlada por reloj persistente.
         Store.createTournament(
                 "Copa en vivo " + suffix, "", LocalDate.now(),

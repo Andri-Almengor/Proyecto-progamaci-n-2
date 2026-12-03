@@ -55,7 +55,9 @@ jobs:
             local/pom.xml
             render/pom.xml
       - name: Initialize MySQL schema
-        run: docker exec -i "${{ job.services.mysql.id }}" mysql -uroot -pci_password < database/schema/torneos.sql
+        run: |
+          # Emular instalación previa a modalidades en la base efímera de CI.
+          sed '/^-- BracketArena: modalidad/,$d' database/schema/torneos.sql | sed '/^ creation_mode /d; /^ result_source /d' | docker exec -i "${{ job.services.mysql.id }}" mysql -uroot -pci_password
       - name: Verify database installer and 20-team demo seed
         shell: bash
         run: |
@@ -74,6 +76,22 @@ jobs:
           verify_seed
           mysql_root < database/seeds/demo_20_equipos.sql >/dev/null
           verify_seed
+          # Migrar una edición histórica con marcador y cuenta existentes.
+          mysql_root torneos <<'SQL'
+          SET @a=(SELECT MIN(id) FROM teams);
+          SET @b=(SELECT MAX(id) FROM teams);
+          INSERT INTO tournaments(name,start_date,end_date,prize_crc,status,champion_team_id)
+          VALUES ('Histórico CI','2025-01-01','2025-01-02',0,'FINALIZADO',@a);
+          SET @t=LAST_INSERT_ID();
+          INSERT INTO matches(tournament_id,round_no,match_no,team_a_id,team_b_id,score_a,score_b,winner_id,status,played_at)
+          VALUES (@t,4,1,@a,@b,3,1,@a,'FINALIZADO','2025-01-02 12:00:00');
+          SQL
+          before=$(mysql_root -N torneos -e "SELECT CONCAT(id,':',password_hash) FROM users ORDER BY id")
+          mysql_root < database/migrations/upgrade_tournament_modes.sql >/dev/null
+          mysql_root < database/migrations/upgrade_tournament_modes.sql >/dev/null
+          after=$(mysql_root -N torneos -e "SELECT CONCAT(id,':',password_hash) FROM users ORDER BY id")
+          test "$before" = "$after"
+          test "$(mysql_root -N torneos -e "SELECT CONCAT(t.creation_mode,':',m.result_source,':',m.score_a,':',m.score_b) FROM tournaments t JOIN matches m ON m.tournament_id=t.id WHERE t.name='Histórico CI'")" = "UNKNOWN:UNKNOWN:3:1"
           # El instalador único también debe funcionar sobre una base vacía.
           mysql_root -e "DROP DATABASE torneos"
           mysql_root < database/instalacion_completa_2026.sql >/dev/null
@@ -326,6 +344,8 @@ jobs:
           node render/scripts/test-stitch-selectors.cjs
           node --check render/web/js/arena-pitch.js
           node --check render/web/js/arena-icons.js
+          node --check render/web/js/arena-home-state.js
+          node render/scripts/test-home-state.cjs
           node render/scripts/test-team-selector.cjs
           node render/scripts/test-mobile-bracket.cjs
       - name: Crear tablas PostgreSQL para pruebas del torneo
@@ -342,6 +362,29 @@ jobs:
           tables=$(docker exec "$service" psql -U bracket_ci -d torneos -At -c \
             "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")
           test "$tables" = 10
+      - name: Verificar migración histórica PostgreSQL
+        run: |
+          set -euo pipefail
+          service="${{ job.services.postgres.id }}"
+          docker exec "$service" psql -U bracket_ci -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE torneos_modes_upgrade'
+          pg() { docker exec -i "$service" psql -U bracket_ci -d torneos_modes_upgrade -v ON_ERROR_STOP=1 "$@"; }
+          sed '/^-- Idempotent upgrades/,$d' render/web/WEB-INF/postgres-schema.sql | pg >/dev/null
+          pg <<'SQL'
+          INSERT INTO users(full_name,email,password_hash,role) VALUES ('Histórico CI','historic@example.test','hash-fixture','ADMIN');
+          INSERT INTO teams(name,phone,owner_id,status) SELECT 'A','00000000',id,'APROBADO' FROM users;
+          INSERT INTO teams(name,phone,owner_id,status) SELECT 'B','00000000',id,'APROBADO' FROM users;
+          INSERT INTO tournaments(name,start_date,end_date,prize_crc,status,champion_team_id)
+          SELECT 'Histórico CI','2025-01-01','2025-01-02',0,'FINALIZADO',MIN(id) FROM teams;
+          INSERT INTO matches(tournament_id,round_no,match_no,team_a_id,team_b_id,score_a,score_b,winner_id,status,played_at)
+          SELECT t.id,4,1,a.id,b.id,3,1,a.id,'FINALIZADO','2025-01-02 12:00:00'
+          FROM tournaments t CROSS JOIN teams a CROSS JOIN teams b WHERE a.name='A' AND b.name='B';
+          SQL
+          before=$(pg -Atc "SELECT id || ':' || password_hash FROM users ORDER BY id")
+          pg < render/web/WEB-INF/postgres-schema.sql >/dev/null
+          pg < render/web/WEB-INF/postgres-schema.sql >/dev/null
+          after=$(pg -Atc "SELECT id || ':' || password_hash FROM users ORDER BY id")
+          test "$before" = "$after"
+          test "$(pg -Atc "SELECT t.creation_mode || ':' || m.result_source || ':' || m.score_a || ':' || m.score_b FROM tournaments t JOIN matches m ON m.tournament_id=t.id")" = "UNKNOWN:UNKNOWN:3:1"
       - name: JDK 21
         uses: actions/setup-java@v4
         with:
