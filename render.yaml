@@ -1,0 +1,17 @@
+# Blueprint de Render. Solo publica render/; no crea ni migra la base de datos.
+services:
+  - type: web
+    name: bracketarena
+    runtime: docker
+    plan: free
+    rootDir: render
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /app?view=login
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false

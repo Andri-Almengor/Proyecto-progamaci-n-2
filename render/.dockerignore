@@ -1,0 +1,15 @@
+.git
+.github
+.gitignore
+.DS_Store
+README.md
+Dockerfile*
+**/target
+**/build
+**/dist
+archive
+nbproject
+docs
+lib
+database
+scripts
