@@ -224,6 +224,26 @@ public final class AppServlet extends HttpServlet {
                             "ok",
                             "¡Equipo inscrito! Está pendiente de aprobación del administrador.");
                 }
+                case "team.adminCreate" -> {
+                    requireAdmin(request);
+                    target = "admin";
+                    String phone = request.getParameter("phone");
+                    if (phone == null || phone.isBlank()) phone = "00000000";
+                    boolean approveNow = "on".equals(request.getParameter("approved"));
+                    Store.addTeam(Web.user(request), request.getParameter("name"),
+                                  phone, request.getParameter("shield"), approveNow);
+                    flash(request, "ok", approveNow
+                        ? "Club agregado y aprobado. Ya podés seleccionarlo para el torneo."
+                        : "Club agregado. Podés aprobarlo desde Administración.");
+                }
+                case "admin.profile" -> {
+                    requireAdmin(request);
+                    target = "admin";
+                    Store.User updated = Store.updateAdminName(
+                        Web.user(request), request.getParameter("fullName"));
+                    request.getSession().setAttribute("user", updated);
+                    flash(request, "ok", "Nombre de la cuenta actualizado a " + updated.name + ".");
+                }
                 case "team.approve", "team.reject" -> {
                     requireAdmin(request);
                     target = "admin";

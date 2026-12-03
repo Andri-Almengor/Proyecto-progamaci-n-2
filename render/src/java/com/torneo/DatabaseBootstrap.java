@@ -90,7 +90,13 @@ public final class DatabaseBootstrap implements ServletContextListener {
                             if (!part.isBlank()) sql.execute(part);
                         }
                     }
-                    long adminId = ensureAdmin(connection, email, password);
+                    String adminName = System.getenv("ADMIN_NAME");
+                    if (adminName == null || adminName.isBlank())
+                        adminName = "Administrador del Torneo";
+                    adminName = adminName.trim();
+                    if (adminName.length() < 3 || adminName.length() > 120)
+                        throw new IllegalStateException("ADMIN_NAME debe contener entre 3 y 120 caracteres.");
+                    long adminId = ensureAdmin(connection, email, password, adminName);
                     renameLegacyDemoTeams(connection, adminId);
                     if ("true".equalsIgnoreCase(System.getenv("SEED_DEMO"))) {
                         seedDemoIfEmpty(connection, adminId);
@@ -108,14 +114,24 @@ public final class DatabaseBootstrap implements ServletContextListener {
         }
     }
 
-    private static long ensureAdmin(Connection connection, String email, String password)
+    private static long ensureAdmin(Connection connection, String email, String password, String adminName)
             throws Exception {
         // ON CONFLICT preserva contraseñas ya cambiadas y cuentas existentes.
         try (PreparedStatement statement = connection.prepareStatement(
                 "INSERT INTO users (full_name, email, password_hash, role) " +
-                "VALUES ('Administrador del Torneo', ?, ?, 'ADMIN') ON CONFLICT (email) DO NOTHING")) {
-            statement.setString(1, email);
-            statement.setString(2, Passwords.hash(password));
+                "VALUES (?, ?, ?, 'ADMIN') ON CONFLICT (email) DO NOTHING")) {
+            statement.setString(1, adminName);
+            statement.setString(2, email);
+            statement.setString(3, Passwords.hash(password));
+            statement.executeUpdate();
+        }
+        // Actualiza solo el nombre de plantilla de instalaciones anteriores.
+        // Los nombres personalizados nunca se sobrescriben.
+        try (PreparedStatement statement = connection.prepareStatement(
+                "UPDATE users SET full_name=? WHERE email=? AND role='ADMIN' " +
+                "AND full_name='Administrador del Torneo'")) {
+            statement.setString(1, adminName);
+            statement.setString(2, email);
             statement.executeUpdate();
         }
         try (PreparedStatement statement = connection.prepareStatement(

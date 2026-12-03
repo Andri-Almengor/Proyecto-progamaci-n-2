@@ -256,7 +256,16 @@ public final class Store {
     /** Inscribe un equipo pendiente. El candado impide cambios durante un torneo activo. */
     public static void addTeam(User owner, String name, String phone, String shield)
             throws SQLException, RuleException {
+        addTeam(owner, name, phone, shield, false);
+    }
+
+    /** Alta rápida, con aprobación opcional exclusiva del administrador. */
+    public static void addTeam(User owner, String name, String phone, String shield,
+                               boolean approveImmediately)
+            throws SQLException, RuleException {
         if (owner == null) throw new RuleException("Iniciá sesión para inscribir un equipo.");
+        if (approveImmediately && !owner.admin())
+            throw new RuleException("Solo el administrador puede aprobar inmediatamente.");
         name = name == null ? "" : name.trim().replaceAll("\\s+", " ");
         phone = phone == null ? "" : phone.trim();
         shield = Web.requiredImage(shield);
@@ -279,16 +288,20 @@ public final class Store {
                 }
                 try (PreparedStatement p =
                         c.prepareStatement(
-                                "INSERT INTO teams (name, shield_url, phone, owner_id) VALUES (?,"
-                                    + " ?, ?, ?)")) {
+                                "INSERT INTO teams (name, shield_url, phone, owner_id, status)"
+                                    + " VALUES (?, ?, ?, ?, ?)")) {
                     p.setString(1, name);
                     p.setString(2, shield);
                     p.setString(3, phone);
                     p.setLong(4, owner.id);
+                    p.setString(5, approveImmediately ? "APROBADO" : "PENDIENTE");
                     try {
                         p.executeUpdate();
-                    } catch (SQLIntegrityConstraintViolationException ex) {
-                        throw new RuleException("Ya existe un equipo con ese nombre.");
+                    } catch (SQLException ex) {
+                        if ("23000".equals(ex.getSQLState()) || "23505".equals(ex.getSQLState())) {
+                            throw new RuleException("Ya existe un equipo con ese nombre.");
+                        }
+                        throw ex;
                     }
                 }
                 c.commit();
@@ -297,6 +310,25 @@ public final class Store {
                 throw e;
             }
         }
+    }
+
+    /** Corrige el nombre público de la propia cuenta administrativa. */
+    public static User updateAdminName(User admin, String fullName)
+            throws SQLException, RuleException {
+        if (admin == null || !admin.admin())
+            throw new RuleException("Esta función requiere una sesión de administrador.");
+        String name = fullName == null ? "" : fullName.trim().replaceAll("\\s+", " ");
+        if (name.length() < 3 || name.length() > 120)
+            throw new RuleException("El nombre debe tener entre 3 y 120 caracteres.");
+        try (Connection connection = DB.open();
+             PreparedStatement statement = connection.prepareStatement(
+                 "UPDATE users SET full_name=? WHERE id=? AND role='ADMIN' AND active=TRUE")) {
+            statement.setString(1, name);
+            statement.setLong(2, admin.id);
+            if (statement.executeUpdate() != 1)
+                throw new RuleException("La cuenta de administrador ya no está habilitada.");
+        }
+        return new User(admin.id, name, admin.email, admin.role);
     }
 
     /** Aprueba o rechaza un club; el límite de 16 aplica al cuadro, no al catálogo. */
