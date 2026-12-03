@@ -171,8 +171,8 @@ CREATE TABLE IF NOT EXISTS tournament_live_runs (
 -- y NO inserta nada si hay un torneo ACTIVO.
 --
 -- Reglas de aprobación:
--- * Base nueva: 16 APROBADOS, 4 PENDIENTES.
--- * Base con otros aprobados: solo aprueba los nuevos que falten para llegar a 16.
+-- * Base nueva: 20 APROBADOS habilitados, sin participantes preseleccionados.
+-- * Base con otros clubes: agrega los nuevos como APROBADOS; elegir 16 se hace en la web.
 -- * Equipos que ya existan conservan nombre, estado, dueño y demás datos.
 -- * Un torneo se crea desde la aplicación, no directamente por este script.
 
@@ -185,47 +185,44 @@ CREATE TEMPORARY TABLE _bracket_demo20 (
 ) ENGINE=InnoDB;
 
 INSERT INTO _bracket_demo20 (numero, nombre) VALUES
-  (1, 'Leones del Valle'),
-  (2, 'Aguilas Doradas FC'),
-  (3, 'Halcones del Sur'),
-  (4, 'Toros de Acero'),
-  (5, 'Pumas de la Montana'),
-  (6, 'Titanes del Norte'),
-  (7, 'Guerreros del Sol'),
-  (8, 'Panteras Negras'),
-  (9, 'Rayos de Occidente'),
-  (10, 'Dragones Rojos'),
-  (11, 'Lobos de la Capital'),
-  (12, 'Centuriones FC'),
-  (13, 'Huracanes del Pacifico'),
-  (14, 'Deportivo Olimpo'),
-  (15, 'Fenix United'),
-  (16, 'Estrellas del Caribe'),
-  (17, 'Academia Aurora'),
-  (18, 'Atletico Horizonte'),
-  (19, 'Union Esmeralda'),
-  (20, 'Real Tempestad');
+  (1, 'Deportivo Saprissa'),
+  (2, 'Liga Deportiva Alajuelense'),
+  (3, 'Club Sport Herediano'),
+  (4, 'Club Sport Cartaginés'),
+  (5, 'Sporting FC'),
+  (6, 'Asociación Deportiva San Carlos'),
+  (7, 'Municipal Pérez Zeledón'),
+  (8, 'Puntarenas FC'),
+  (9, 'Inter San Carlos'),
+  (10, 'Escorpiones de Belén'),
+  (11, 'Guadalupe FC'),
+  (12, 'Municipal Liberia'),
+  (13, 'Santos de Guápiles'),
+  (14, 'AD Guanacasteca'),
+  (15, 'Municipal Grecia'),
+  (16, 'AD Carmelita'),
+  (17, 'Uruguay de Coronado'),
+  (18, 'Jicaral Sercoba'),
+  (19, 'Sarchí FC'),
+  (20, 'Municipal Turrialba');
 
 -- El mismo candado que usa Java para inscripciones/aprobaciones.
 START TRANSACTION;
 SELECT lock_id FROM system_lock WHERE lock_id = 1 FOR UPDATE;
 
-SET @aprobados_antes := (SELECT COUNT(*) FROM teams WHERE status = 'APROBADO');
 SET @torneo_activo := (SELECT COUNT(*) FROM tournaments WHERE status = 'ACTIVO');
 
--- Calculamos las posiciones únicamente de los equipos que faltan.
+-- Identificamos únicamente los equipos del catálogo que aún faltan.
 DROP TEMPORARY TABLE IF EXISTS _bracket_demo20_faltantes;
 CREATE TEMPORARY TABLE _bracket_demo20_faltantes AS
 SELECT d.numero, d.nombre,
-       ROW_NUMBER() OVER (ORDER BY d.numero) AS prioridad
+       d.numero AS prioridad
 FROM _bracket_demo20 AS d
 LEFT JOIN teams AS existentes ON existentes.name = d.nombre
 WHERE existentes.id IS NULL;
 
 INSERT INTO teams (name, shield_url, phone, owner_id, status)
-SELECT f.nombre, '', '00000000', u.id,
-       CASE WHEN @aprobados_antes + f.prioridad <= 16
-            THEN 'APROBADO' ELSE 'PENDIENTE' END
+SELECT f.nombre, '', '00000000', u.id, 'APROBADO'
 FROM _bracket_demo20_faltantes AS f
 JOIN users AS u
   ON u.email = 'admin@torneo.local' AND u.role = 'ADMIN'
@@ -249,5 +246,5 @@ ORDER BY status;
 
 SELECT id, name, status, owner_id
 FROM teams
-WHERE name IN ('Leones del Valle', 'Aguilas Doradas FC', 'Halcones del Sur', 'Toros de Acero', 'Pumas de la Montana', 'Titanes del Norte', 'Guerreros del Sol', 'Panteras Negras', 'Rayos de Occidente', 'Dragones Rojos', 'Lobos de la Capital', 'Centuriones FC', 'Huracanes del Pacifico', 'Deportivo Olimpo', 'Fenix United', 'Estrellas del Caribe', 'Academia Aurora', 'Atletico Horizonte', 'Union Esmeralda', 'Real Tempestad')
+WHERE name IN ('Deportivo Saprissa', 'Liga Deportiva Alajuelense', 'Club Sport Herediano', 'Club Sport Cartaginés', 'Sporting FC', 'Asociación Deportiva San Carlos', 'Municipal Pérez Zeledón', 'Puntarenas FC', 'Inter San Carlos', 'Escorpiones de Belén', 'Guadalupe FC', 'Municipal Liberia', 'Santos de Guápiles', 'AD Guanacasteca', 'Municipal Grecia', 'AD Carmelita', 'Uruguay de Coronado', 'Jicaral Sercoba', 'Sarchí FC', 'Municipal Turrialba')
 ORDER BY id;
