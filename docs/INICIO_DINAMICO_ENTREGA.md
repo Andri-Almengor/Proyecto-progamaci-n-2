@@ -24,3 +24,6 @@ No se han inspeccionado producción ni dispositivos físicos. Estadísticas simu
 
 ## Control de acceso
 Las comprobaciones de navegador verifican POST sin CSRF (403), vistas administrativas sin sesión (403), POST de alta administrativa con token válido de visitante (rechazo con flash y sin altas), y ausencia de teléfono/propiedad privada en el JSON de visitante. No se depende de ocultar botones en el navegador. Las pruebas se realizan únicamente en bases efímeras de CI.
+
+## Corrección de CI: Maven Central HTTP 429
+El run 47177095868 aprobó Render completo (11 pruebas Java, matriz Chromium de 132 combinaciones y reinicio Docker). MySQL pasó migración y pruebas JS, pero Maven Central respondió HTTP 429 al descargar maven-clean-plugin 3.5.0 antes de compilar. En el runner efímero se limpia únicamente local/target y se ejecuta Maven verify completo; se intenta usar la caché offline y, solo ante errores de resolución antes de Surefire, se permite conexión y hasta dos reintentos por 429. Los errores de compilación/pruebas no se omiten ni reintentan; RUN_DB_TESTS permanece activo. El nuevo CI debe aprobar para cerrar la validación.

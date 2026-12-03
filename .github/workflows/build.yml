@@ -139,7 +139,7 @@ jobs:
           DB_USER: root
           DB_PASSWORD: ci_password
           RUN_DB_TESTS: 'true'
-        run: mvn --batch-mode --no-transfer-progress clean verify
+        run: bash ../tools/ci-verify-mysql.sh
       - name: Check WAR
         run: test -f target/BracketArena.war
       - name: Deploy WAR and smoke-test JSP in Tomcat 11
