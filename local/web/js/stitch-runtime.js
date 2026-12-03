@@ -54,6 +54,7 @@
   }
   /** Retira los skeletons y muestra las secciones en cascada. */
   function reveal() {
+    window.ArenaIcons?.refresh?.();
     document.body.classList.remove("arena-loading");
     document.body.classList.add("arena-ready");
     const all = $$("main > div > section, main section, main > div > div");
@@ -68,6 +69,16 @@
     }
     $("#arena-skeleton")?.setAttribute("aria-busy", "false");
     window.setTimeout(() => $("#arena-skeleton")?.remove(), 650);
+  }
+  /** Mantiene el skeleton hasta completar el CSS/fuentes; con límite si hay red lenta. */
+  async function readyForTypography() {
+    window.ArenaIcons?.refresh?.();
+    if (!document.fonts?.ready) return;
+    await Promise.race([
+      document.fonts.ready.catch(() => {}),
+      new Promise((resolve) => window.setTimeout(resolve, 2200)),
+    ]);
+    window.ArenaIcons?.refresh?.();
   }
   /** Actualiza enlaces y permisos visibles de la barra de navegación. */
   function decorateNav(d) {
@@ -2064,6 +2075,7 @@
           : e.message,
       );
     } finally {
+      await readyForTypography();
       reveal();
     }
   }
