@@ -60,6 +60,15 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
       await page.setViewportSize({width,height:width<600?844:900});
       await ready(view);
       if (selector) assert.ok(await page.locator(selector).first().isVisible(),"No se ve " + selector + " en " + view);
+      if (view === "cuadro") {
+        const payload = await data();
+        const summary = page.locator("#arena-bracket-summary");
+        assert.equal(await summary.isVisible(), !!payload.tournament);
+        if (payload.tournament) {
+          const goals = payload.matches.some(m=>m.done||m.live) ? String(payload.totalGoals) : "—";
+          assert.equal(await summary.locator('[data-summary="goals"]').textContent(),goals);
+        }
+      }
       await geometry(view,width);
       console.log("OK viewport",width,view);
     }

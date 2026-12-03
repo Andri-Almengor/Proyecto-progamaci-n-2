@@ -728,7 +728,36 @@
   }
 
   /** Dibuja las 15 posiciones y resultados del cuadro eliminatorio. */
+  /** Estadísticas reales del cuadro, sin valores de ejemplo. */
+  function drawBracketSummary(d) {
+    const summary = $("#arena-bracket-summary");
+    if (!summary) return;
+    const tournament = d?.tournament;
+    summary.hidden = !tournament;
+    const matches = Array.isArray(d?.matches) ? d.matches : [];
+    const done = matches.filter(m => m.done);
+    const live = matches.some(m => m.live);
+    const total = done.reduce((sum,m) => sum + Number(m.scoreA || 0) + Number(m.scoreB || 0),0);
+    const top = d?.scorers?.find(s => Number(s.goals) > 0);
+    const nextRound = matches.find(m => !m.done)?.round;
+    const phase = ["", "Octavos", "Cuartos", "Semifinales", "Gran final"][nextRound] || "Por comenzar";
+    const finished = tournament?.status === "FINALIZADO";
+    const values = {
+      goals: tournament && (done.length || live) && bracketScoresVisible ? String(d.totalGoals ?? total) : "—",
+      average: tournament && done.length && bracketScoresVisible ? "Promedio " + (total / done.length).toFixed(2) + " por partido" : "—",
+      penalties: "—",
+      scorer: tournament && top && bracketScoresVisible ? top.player + " (" + top.team + ")" : "—",
+      scorerGoals: tournament && top && bracketScoresVisible ? top.goals + " goles marcados" : "—",
+      status: tournament ? (finished ? "Finalizado" : "Activo") : "—",
+      phase: tournament ? (finished ? (tournament.championName && bracketScoresVisible ? "Campeón: " + tournament.championName : "Torneo concluido") : phase) : "—"
+    };
+    for (const [key,value] of Object.entries(values)) {
+      const field = summary.querySelector('[data-summary="' + key + '"]');
+      if (field) field.textContent = value;
+    }
+  }
   function drawBracket(d) {
+    drawBracketSummary(d);
     const main = $("main"),
       stage = $("#bracket-stage"),
       viewport = $("#bracket-viewport");
@@ -885,6 +914,7 @@
     $("#toggle-scores")?.addEventListener("click", () => {
       scores = !scores;
       bracketScoresVisible = scores;
+      drawBracketSummary(state.data);
       $$(".score-pill", main).forEach((e) => {
         if (!scores) {
           e.dataset.original = e.textContent;
@@ -1932,6 +1962,7 @@
    * No reinstala listeners de zoom ni filtros al llegar cada minuto.
    */
   function updateLiveBracket(d) {
+    drawBracketSummary(d);
     for (const card of $$("[data-real-match-id]", $("main"))) {
       const match = d.matches.find((m) => m.id === Number(card.dataset.realMatchId));
       if (!match) continue;

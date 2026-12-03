@@ -10,12 +10,15 @@ const start = sourceText.lastIndexOf('  if (document.readyState === "loading")')
 assert.ok(start > 0, "No se encontró el final del runtime");
 const source = sourceText.slice(0, start) +
   '  window.mobileTest = { renderMobileBracket, setData: (data) => state.data = data, ' +
-  'setSpoiler: (enabled) => bracketScoresVisible = enabled };\n})();';
+  'setSpoiler: (enabled) => bracketScoresVisible = enabled, drawBracketSummary };\n})();';
 
 function setup(searchParams = "?view=cuadro") {
   let mobile = null;
   const viewport = { parentNode: { insertBefore(el) { mobile = el; } } };
   const search = { value: "" };
+  const summaryFields = Object.fromEntries(["goals","average","penalties","scorer","scorerGoals","status","phase"].map(k=>[k,{textContent:""}]));
+  const summary = {hidden:true,querySelector(q){return summaryFields[q.split('"')[1]];}};
+
   function elem() {
     return {
       dataset: {}, innerHTML: "",
@@ -26,6 +29,7 @@ function setup(searchParams = "?view=cuadro") {
   const document = {
     body: { dataset: { arenaPage: "bracket" } },
     querySelector(query) {
+      if (query === "#arena-bracket-summary") return summary;
       if (query === "#bracket-viewport") return viewport;
       if (query === "#arena-mobile-bracket") return mobile;
       if (query === "#bracket-search") return search;
@@ -37,7 +41,7 @@ function setup(searchParams = "?view=cuadro") {
   vm.runInNewContext(source, {
     window, document, URLSearchParams, location: { search: searchParams }
   }, { filename: "stitch-runtime.js" });
-  return { mobile: () => mobile, search, api: window.mobileTest };
+  return { mobile: () => mobile, search, summary, summaryFields, api: window.mobileTest };
 }
 
 const data = {
@@ -134,3 +138,27 @@ assert.match(empty.mobile().innerHTML, /CUADRO POR DEFINIR/,
   "No debe quedar una pantalla vacía antes de iniciar el torneo");
 
 console.log("OK: etapa 2 móvil, búsqueda global, foco, spoiler, accesibilidad y vacío.");
+
+const stats = setup();
+stats.api.drawBracketSummary({tournament:null,matches:[],totalGoals:34,scorers:[{player:"Dato de ejemplo",team:"Demo",goals:4}]});
+assert.equal(stats.summary.hidden,true,"Nunca mostrar estadísticas sin torneo");
+assert.equal(stats.summaryFields.goals.textContent,"—");
+assert.equal(stats.summaryFields.scorer.textContent,"—");
+stats.api.drawBracketSummary({tournament:{status:"ACTIVO"},matches:[{round:1,done:false}],totalGoals:0,scorers:[]});
+assert.equal(stats.summary.hidden,false);
+assert.equal(stats.summaryFields.goals.textContent,"—");
+assert.equal(stats.summaryFields.phase.textContent,"Octavos");
+const actual = {tournament:{status:"FINALIZADO",championName:"Club A"},matches:[{round:4,done:true,scoreA:3,scoreB:1}],totalGoals:4,scorers:[{player:"Jugador A",team:"Club A",goals:3}]};
+stats.api.drawBracketSummary(actual);
+assert.equal(stats.summaryFields.goals.textContent,"4");
+assert.equal(stats.summaryFields.average.textContent,"Promedio 4.00 por partido");
+assert.equal(stats.summaryFields.scorer.textContent,"Jugador A (Club A)");
+assert.equal(stats.summaryFields.penalties.textContent,"—");
+assert.equal(stats.summaryFields.phase.textContent,"Campeón: Club A");
+stats.api.setSpoiler(false);
+stats.api.drawBracketSummary(actual);
+assert.equal(stats.summaryFields.goals.textContent,"—");
+assert.equal(stats.summaryFields.scorer.textContent,"—");
+stats.api.drawBracketSummary({tournament:null,matches:[]});
+assert.equal(stats.summary.hidden,true);
+console.log("OK: resumen real, vacío, torneo iniciado/finalizado y spoiler.");

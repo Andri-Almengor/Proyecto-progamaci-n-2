@@ -321,6 +321,7 @@ jobs:
           node --check render/web/js/arena-pitch.js
           node --check render/web/js/arena-icons.js
           node render/scripts/test-team-selector.cjs
+          node render/scripts/test-mobile-bracket.cjs
       - name: Crear tablas PostgreSQL para pruebas del torneo
         run: |
           set -euo pipefail

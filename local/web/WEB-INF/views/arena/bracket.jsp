@@ -577,6 +577,13 @@
 </div>
 </div>
 </div>
+<!-- Estadísticas reales del torneo, ocultas antes de consultar la API. -->
+<section id="arena-bracket-summary" class="arena-bracket-summary" aria-label="Estadísticas del torneo" hidden>
+  <div><span>Goles anotados</span><strong data-summary="goals">—</strong><small data-summary="average">—</small></div>
+  <div><span>Eficacia en penal</span><strong data-summary="penalties">—</strong><small>Sin datos de penales</small></div>
+  <div><span>Mayor goleador</span><strong data-summary="scorer">—</strong><small data-summary="scorerGoals">—</small></div>
+  <div><span>Estado del torneo</span><strong data-summary="status">—</strong><small data-summary="phase">—</small></div>
+</section>
 <!-- SLIDABLE MATCH DETAIL DRAWER (PANEL LATERAL) -->
 <div class="fixed top-0 right-0 h-full w-full max-w-md bg-surface shadow-2xl z-50 transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col" id="match-drawer">
 <!-- Drawer Header -->
