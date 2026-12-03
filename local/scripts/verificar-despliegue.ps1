@@ -5,7 +5,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$expected = '2026-12-03-admin-clean-r7'
+$expected = '2026-12-03-admin-port-r8'
 Write-Host ''
 Write-Host 'BRACKET ARENA - Verificador del encabezado publicado' -ForegroundColor Cyan
 Write-Host ('URL consultada: ' + $Url)
