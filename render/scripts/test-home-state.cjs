@@ -28,6 +28,8 @@ function runTests(derive,assert) {
  assert(f.winnerStats.stats.possession===60&&f.runnerStats.stats.possession===40&&f.winnerStats.gf===5,"team statistics only by participant");
  assert(f.rounds[0].goals===4&&f.rounds[3].goals===3&&f.rounds[1].goals===null,"round totals");
  assert(f.bestAttacks.length===1&&f.bestAttacks[0].team.id===1&&f.finalReport===report,"best attack and final report");
+ assert(derive({...completed,matches:[done,{...finalDone,done:false}]}).completionMode==="UNKNOWN","incomplete edition");
+ assert(derive({...completed,matches:[{...done,scoreB:null},finalDone]}).bestAttacks.length===0,"incomplete scores do not rank attack");
  assert(derive({...completed,tournament:{...completed.tournament,championId:2}}).champion===null,"inconsistent champion");
  assert(derive({...completed,matches:[done,{...finalDone,scoreA:0,scoreB:1}]}).champion===null,"winner contradicts score");
  assert(derive({...completed,matches:[done,{...finalDone,report:{mode:"RECONSTRUIDA",total:{shotsA:0,shotsB:0,onA:0,onB:0}}}]}).summary.accuracy===null,"no divide by zero");

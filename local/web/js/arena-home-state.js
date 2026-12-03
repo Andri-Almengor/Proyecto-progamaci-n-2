@@ -67,7 +67,7 @@ function deriveHomeState(data) {
   const finalizedGoals=finalScores.reduce((sum,m)=>sum+m.scoreA+m.scoreB,0);
   const liveGoals=current&&positiveInt(live.scoreA)&&positiveInt(live.scoreB)?live.scoreA+live.scoreB:0;
   const sources=[...new Set(done.map(m=>["MANUAL","INDIVIDUAL","INSTANT","LIVE"].includes(m.resultSource)?m.resultSource:"UNKNOWN"))];
-  const completionMode=!finished||!done.length||sources.includes("UNKNOWN")?"UNKNOWN":sources.length>1?"MIXED":sources[0];
+  const completionMode=!finished||!done.length||done.length!==matches.length||sources.includes("UNKNOWN")?"UNKNOWN":sources.length>1?"MIXED":sources[0];
   const winnerId=finished&&finalState==="DONE"&&idEq(final.winnerId,t?.championId)&&positiveInt(final.scoreA)&&positiveInt(final.scoreB)&&final.scoreA!==final.scoreB&&idEq(final.winnerId,final.scoreA>final.scoreB?final.aId:final.bId)?final.winnerId:null;
   const runnerId=winnerId==null?null:idEq(winnerId,final.aId)?final.bId:final.aId;
   const table=participants.map(team=>{
@@ -88,7 +88,7 @@ function deriveHomeState(data) {
   });
   const summary=summarizeReports(done);
   const maxTeamGoals=table.reduce((n,x)=>Math.max(n,x.gf),0);
-  const bestAttacks=done.length&&maxTeamGoals>0?table.filter(x=>x.gf===maxTeamGoals):[];
+  const bestAttacks=done.length&&finalScores.length===done.length&&maxTeamGoals>0?table.filter(x=>x.gf===maxTeamGoals):[];
   const winnerStats=table.find(x=>idEq(x.team.id,winnerId))||null;
   const runnerStats=table.find(x=>idEq(x.team.id,runnerId))||null;
   const finalReport=finalState==="DONE"&&final?.report?.total?final.report:null;

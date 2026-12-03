@@ -75,9 +75,17 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
           assert.equal(await home.locator("#arena-home-break").isVisible(),false);
           assert.equal(await home.locator("#arena-home-final").isVisible(),true);
           const final=payload.matches.find(m=>m.round===4);
-          assert.equal(await home.locator("#arena-home-final .home-team").count(),2);
+          assert.equal(await home.locator("#arena-home-final .home-match .home-team").count(),2);
           assert.ok((await home.locator("#arena-home-final").textContent()).includes(final.aName));
           assert.ok((await home.locator("#arena-home-final").textContent()).includes(final.bName));
+          assert.equal(await home.locator(".home-champion-banner").count(),1);
+          assert.equal(await home.locator(".home-path").count(),2);
+          assert.equal(await home.locator(".home-path li").count(),8);
+          assert.equal(await home.locator("#arena-home-team-rankings .home-rankings article").count(),payload.teams.filter(t=>t.participant).length);
+          assert.equal(await home.locator("#arena-home-results [data-home-match-id]").count(),payload.matches.length);
+          assert.equal(await home.locator("#arena-home-final a[href*='view=partido'][href*='play=1']").count(),1);
+          assert.ok((await home.locator("#arena-home-hero").textContent()).includes("Finalizado:"));
+          assert.equal(await home.locator("#arena-home-overview").getByText("Modalidad de resultados",{exact:true}).count(),1);
           await home.locator("#arena-home-round-filter").selectOption("4");
           assert.equal(await home.locator("#arena-home-result-list [data-home-match-id]").count(),1);
           assert.equal(await home.locator("#arena-home-result-list [data-home-match-id]").getAttribute("data-home-match-id"),String(final.id));
@@ -145,7 +153,7 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
         fixture={...fixture,matches:[first,{...game,id:912,round:4}],finalized:1,totalGoals:3};
         await page.waitForFunction(()=>document.querySelector("#arena-home")?.dataset.state==="ACTIVE_PARTIAL",null,{timeout:15000});
         assert.equal(await home.locator("#arena-home-round-filter").inputValue(),"4");
-        assert.equal(await home.locator("#arena-home-final .home-team").count(),2);
+        assert.equal(await home.locator("#arena-home-final .home-match .home-team").count(),2);
         assert.equal(await home.locator("#arena-home-final #arena-home-registration").count(),0);
         await geometry("inicio-fixture",390);
         // Transición a la final en directo, sin resultado final ni eventos futuros.
@@ -190,14 +198,24 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
         const hiddenCount=requestCount;
         await page.waitForTimeout(2200);
         assert.equal(requestCount,hiddenCount,"No debe consultar estando oculta");
-        const completed={...game,id:912,round:4,done:true,scoreA:3,scoreB:1,winnerId:901,resultSource:"LIVE"};
-        fixture={...fixture,tournament:{...tournament,status:"FINALIZADO",championId:901},matches:[first,completed],live:{tournamentId:900,mode:"LIVE",phase:"FINISHED"},finalized:2,totalGoals:7,registrationOpen:true};
+        const completed={...game,id:912,round:4,done:true,scoreA:3,scoreB:1,winnerId:901,resultSource:"LIVE",
+          playedAt:"2026-03-04T20:00:00Z",report:{mode:"AUTOMATICA",total:{possessionA:60,possessionB:40,shotsA:10,shotsB:5,onA:4,onB:2}}};
+        fixture={...fixture,tournament:{...tournament,status:"FINALIZADO",championId:901,completedAt:completed.playedAt},matches:[first,completed],scorers:[{player:"Jugador 9",team:teams[0].name,teamId:901,goals:2},{player:"Jugador 9",team:teams[1].name,teamId:902,goals:2}],live:{tournamentId:900,mode:"LIVE",phase:"FINISHED"},finalized:2,totalGoals:7,registrationOpen:true};
         await page.evaluate(()=>{delete document.visibilityState;document.dispatchEvent(new Event("visibilitychange"));});
         await page.waitForFunction(()=>document.querySelector("#arena-home")?.dataset.state==="FINISHED",null,{timeout:12000});
         assert.equal(await pause.isVisible(),false);
         assert.equal(await livePanel.isVisible(),false);
         assert.equal(await home.locator("#arena-home-final").isVisible(),true);
         assert.equal(await home.locator("#arena-home-round-filter").inputValue(),"4");
+        assert.equal(await home.locator(".home-top-scorers article").count(),2);
+        assert.equal(await home.locator(".home-path").count(),2);
+        assert.equal(await home.locator(".home-final-stat").count(),1);
+        assert.equal(await home.locator("#arena-home-overview").getByText("Modalidad mixta",{exact:true}).count(),1);
+        assert.equal(await home.locator("#arena-home-final a[href*='id=912'][href*='play=1']").count(),1);
+        assert.equal(await home.locator("#arena-home-final").getByText("Ver repetición",{exact:true}).count(),1);
+        assert.equal(await home.locator("#arena-home-hero").getByText(/Finalizado:/).count(),1);
+        assert.ok(!(await home.locator("#arena-home-hero").textContent()).includes("Fechas previstas:"));
+        assert.equal(await home.locator("#arena-home-team-rankings .home-rankings article").count(),2);
         await geometry("inicio-final-fixture",390);
         // Falla en la primera consulta: se conserva el shell y se recupera sin recargar.
         fail=true;
@@ -245,6 +263,25 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
       await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded",timeout:60000}),page.locator("#arena-create-form button[type=submit]").click()]);
       await page.locator("body.arena-ready").waitFor({timeout:25000});
       payload = await data();
+    }
+    // Entrar al replay de la final desde Inicio, usando el ID real de la edición.
+    if(payload.tournament?.status==="FINALIZADO"){
+      const final=payload.matches.find(m=>m.round===4);
+      await ready("inicio");
+      const replay=page.locator("#arena-home-final a[href*='play=1']");
+      assert.equal(await replay.count(),1);
+      await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),replay.click()]);
+      await page.locator("body.arena-ready").waitFor({timeout:25000});
+      assert.equal(new URL(page.url()).searchParams.get("id"),String(final.id));
+      assert.equal(new URL(page.url()).searchParams.get("play"),"1");
+      assert.equal(await page.locator(".arena-pitch-player").count(),22);
+      await page.locator("#btn-pause").click();
+      await page.locator("#btn-reset").click();
+      assert.equal(await page.locator("#score-home").textContent(),"0");
+      assert.equal(await page.locator("#score-away").textContent(),"0");
+      await page.locator("#btn-jump").click();
+      assert.equal(await page.locator("#score-home").textContent(),String(final.scoreA));
+      assert.equal(await page.locator("#score-away").textContent(),String(final.scoreB));
     }
     const match = payload.matches.find(m=>m.done);
     assert.ok(match,"No hay partido de prueba finalizado");
