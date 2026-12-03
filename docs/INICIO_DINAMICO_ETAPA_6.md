@@ -1,0 +1,8 @@
+# Etapa 6 — responsive, accesibilidad y carga inicial
+
+- Inicio usa su propio layout adaptable: 320–360 px, teléfono, tablet, escritorio y pantallas anchas. Se anula el recorte horizontal heredado únicamente en Inicio para detectar desbordamientos reales. Encabezado sticky y relativo en teléfonos horizontales de poca altura; navegación compartida sin reescribir las demás vistas.
+- Skeleton propio con tema persistido aplicado antes del primer render, estado accesible de carga y fallback sin JavaScript; animación inicial solo para secciones visibles y respeto a prefers-reduced-motion. El polling no reinstala el skeleton.
+- Foco visible, enlace saltar al contenido, secciones etiquetadas, botones de tema con aria-pressed, escudos decorativos, preservación del foco al actualizar enlaces, orden DOM coherente con orden visual, objetivos táctiles y selects de 16 px.
+- Se añaden 132 comprobaciones de combinación de seis estados, dos temas y once anchos (320/360/390/430/600/768/820/1024/1366/1600/1920); dos orientaciones horizontales por tema, foco, navegación por teclado, persistencia y skeleton con fuentes externas bloqueadas. Pruebas de navegador se ejecutan en CI; no se declara aprobada la matriz hasta confirmar los jobs.
+- CI etapa 5: MySQL aprobado; navegador PostgreSQL terminó OK, pero el reinicio Docker falló código 125 por reutilizar nombre de contenedor durante eliminación --rm. Se usa nombre distinto para segundo contenedor y se exige health exitoso, conservando la verificación de datos.
+- Sin cambios de base de datos, replay ni reglas de torneo. Verificación aislada de polling y sintaxis JS; no se han inspeccionado capturas manuales en dispositivos físicos.

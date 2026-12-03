@@ -134,3 +134,7 @@ CREATE TABLE IF NOT EXISTS tournament_live_runs (
       AND planned_score_a<>planned_score_b)
   )
 );
+ 
+-- Idempotent upgrades for existing installations. Historical values remain UNKNOWN.
+ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS creation_mode VARCHAR(12) NOT NULL DEFAULT 'UNKNOWN' CHECK (creation_mode IN ('UNKNOWN','MANUAL','INSTANT','LIVE'));
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS result_source VARCHAR(12) NOT NULL DEFAULT 'UNKNOWN' CHECK (result_source IN ('UNKNOWN','MANUAL','INDIVIDUAL','INSTANT','LIVE'));

@@ -71,7 +71,7 @@ public final class Store {
     /** Datos visibles del torneo actual o de la edición más reciente. */
     public static final class Tournament {
         public final long id;
-        public final String name, image, status, championName, championShield;
+        public final String name, image, status, championName, championShield, creationMode;
         public final LocalDate start, end;
         public final BigDecimal prize;
         public final Long championId;
@@ -81,6 +81,7 @@ public final class Store {
             name = r.getString("name");
             image = r.getString("image_url");
             status = r.getString("status");
+            creationMode = r.getString("creation_mode");
             start = r.getDate("start_date").toLocalDate();
             end = r.getDate("end_date").toLocalDate();
             prize = r.getBigDecimal("prize_crc");
@@ -98,6 +99,8 @@ public final class Store {
         public final Long aId, bId, winnerId;
         public final String aName, bName, aShield, bShield, status;
         public final Integer scoreA, scoreB;
+        public final String resultSource;
+        public final java.time.Instant playedAt;
 
         Match(ResultSet r) throws SQLException {
             id = r.getLong("id");
@@ -114,6 +117,9 @@ public final class Store {
             scoreA = nullableInt(r, "score_a");
             scoreB = nullableInt(r, "score_b");
             status = r.getString("status");
+            resultSource = r.getString("result_source");
+            Timestamp played = r.getTimestamp("played_at");
+            playedAt = played == null ? null : played.toInstant();
         }
 
         public boolean done() {
@@ -202,8 +208,13 @@ public final class Store {
 
     /** Consulta la edición más reciente y reúne equipos, llaves y estado del torneo. */
     public static State load() throws SQLException {
-        State s = new State();
         try (Connection c = DB.open()) {
+            return load(c);
+        }
+    }
+
+    private static State load(Connection c) throws SQLException {
+        State s = new State();
             try (PreparedStatement p =
                             c.prepareStatement(
                                     "SELECT t.*, c.name champion_name, c.shield_url champion_shield"
@@ -249,8 +260,38 @@ public final class Store {
                     }
                 }
             }
-        }
         return s;
+    }
+
+    /** Consistent snapshot: live advancement, bracket and reports share one transaction. */
+    public record ArenaSnapshot(State state, Map<String, Object> live,
+                                Map<Long, MatchSimulation.Report> reports) {}
+
+    static ArenaSnapshot loadArenaSnapshot(java.time.Instant now) throws SQLException {
+        try (Connection c = DB.open()) {
+            c.setAutoCommit(false);
+            try {
+                lockCoordinator(c);
+                Map<String, Object> live = LiveTournament.tickWithin(c,
+                        now == null ? java.time.Instant.now() : now);
+                State state = load(c);
+                Map<Long, MatchSimulation.Report> reports = new HashMap<>();
+                for (Match match : state.matches) {
+                    if (!match.done()) continue;
+                    MatchSimulation.Report report = MatchSimulation.read(c, match.id);
+                    if (report == null) {
+                        report = MatchSimulation.generate(match.scoreA, match.scoreB, "RECONSTRUIDA");
+                        MatchSimulation.save(c, match.id, report);
+                    }
+                    reports.put(match.id, report);
+                }
+                c.commit();
+                return new ArenaSnapshot(state, live, reports);
+            } catch (SQLException | RuntimeException ex) {
+                c.rollback();
+                throw ex;
+            }
+        }
     }
 
     /** Inscribe un equipo pendiente. El candado impide cambios durante un torneo activo. */
@@ -432,14 +473,15 @@ public final class Store {
                 try (PreparedStatement p =
                         c.prepareStatement(
                                 "INSERT INTO tournaments (name, image_url, start_date, end_date,"
-                                    + " prize_crc, status, active_slot) VALUES (?, ?, ?, ?, ?,"
-                                    + " 'ACTIVO', 1)",
+                                    + " prize_crc, status, active_slot, creation_mode) VALUES (?, ?, ?, ?, ?,"
+                                    + " 'ACTIVO', 1, ?)",
                                 Statement.RETURN_GENERATED_KEYS)) {
                     p.setString(1, name);
                     p.setString(2, image);
                     p.setDate(3, java.sql.Date.valueOf(start));
                     p.setDate(4, java.sql.Date.valueOf(end));
                     p.setBigDecimal(5, prize);
+                    p.setString(6, simulationMode);
                     p.executeUpdate();
                     try (ResultSet r = p.getGeneratedKeys()) {
                         r.next();
@@ -529,6 +571,7 @@ public final class Store {
         try (Connection c = DB.open()) {
             c.setAutoCommit(false);
             try {
+                lockCoordinator(c);
                 Match match = null;
                 try (PreparedStatement p =
                         c.prepareStatement(
@@ -575,7 +618,7 @@ public final class Store {
             try {
                 lockCoordinator(c);
                 LiveTournament.assertNotRunning(c);
-                finishMatch(c, matchId, scoreA, scoreB, "MANUAL");
+                finishMatch(c, matchId, scoreA, scoreB, "MANUAL", "MANUAL", null);
                 c.commit();
             } catch (SQLException | RuleException | RuntimeException ex) {
                 c.rollback();
@@ -593,7 +636,7 @@ public final class Store {
                 int[] scores = randomScore();
                 lockCoordinator(c);
                 LiveTournament.assertNotRunning(c);
-                finishMatch(c, matchId, scores[0], scores[1], "AUTOMATICA");
+                finishMatch(c, matchId, scores[0], scores[1], "AUTOMATICA", "INDIVIDUAL", null);
                 c.commit();
             } catch (SQLException | RuleException | RuntimeException ex) {
                 c.rollback();
@@ -626,7 +669,7 @@ public final class Store {
                     }
                     if (matchId == null) break;
                     int[] scores = randomScore();
-                    finishMatch(c, matchId, scores[0], scores[1], "AUTOMATICA");
+                    finishMatch(c, matchId, scores[0], scores[1], "AUTOMATICA", "INSTANT", null);
                     total++;
                     if (total > 15)
                         throw new SQLException("Se excedió el número máximo de partidos.");
@@ -656,18 +699,13 @@ public final class Store {
     static void finishMatchScheduled(
             Connection c, long matchId, int scoreA, int scoreB,
             MatchSimulation.Report report) throws SQLException, RuleException {
-        finishMatch(c, matchId, scoreA, scoreB, "AUTOMATICA", report);
+        finishMatch(c, matchId, scoreA, scoreB, "AUTOMATICA", "LIVE", report);
     }
 
     /** Único punto de escritura de resultados, ya sean manuales o simulados. */
-    private static void finishMatch(Connection c, long matchId, int scoreA, int scoreB, String mode)
-            throws SQLException, RuleException {
-        finishMatch(c, matchId, scoreA, scoreB, mode, null);
-    }
-
     private static void finishMatch(
             Connection c, long matchId, int scoreA, int scoreB, String mode,
-            MatchSimulation.Report preparedReport) throws SQLException, RuleException {
+            String resultSource, MatchSimulation.Report preparedReport) throws SQLException, RuleException {
         if (scoreA < 0 || scoreB < 0 || scoreA > 999 || scoreB > 999)
             throw new RuleException("Los marcadores deben estar entre 0 y 999.");
         if (scoreA == scoreB)
@@ -716,11 +754,12 @@ public final class Store {
         try (PreparedStatement p =
                 c.prepareStatement(
                         "UPDATE matches SET score_a=?, score_b=?, winner_id=?, status='FINALIZADO',"
-                            + " played_at=CURRENT_TIMESTAMP WHERE id=? AND status='PENDIENTE'")) {
+                            + " played_at=CURRENT_TIMESTAMP, result_source=? WHERE id=? AND status='PENDIENTE'")) {
             p.setInt(1, scoreA);
             p.setInt(2, scoreB);
             p.setLong(3, winner);
-            p.setLong(4, matchId);
+            p.setString(4, resultSource);
+            p.setLong(5, matchId);
             if (p.executeUpdate() != 1) throw new RuleException("El resultado ya fue registrado.");
         }
         // La ficha del encuentro y su cronología se guardan atómicamente con el marcador.

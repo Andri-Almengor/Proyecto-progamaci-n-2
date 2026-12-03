@@ -156,135 +156,154 @@ public final class LiveTournament {
             connection.setAutoCommit(false);
             try {
                 Store.lockCoordinator(connection);
-                long tournamentId;
-                String status;
-                Long matchId;
-                Instant startedAt;
-                Instant nextAt;
-                Integer scoreA, scoreB;
-                Long seed;
-                String tournamentStatus;
-                try (PreparedStatement statement = connection.prepareStatement(
-                        "SELECT r.*, t.status AS tournament_status"
-                        + " FROM tournament_live_runs r JOIN tournaments t"
-                        + " ON t.id=r.tournament_id"
-                        + " WHERE t.id=(SELECT MAX(id) FROM tournaments)"
-                        + " FOR UPDATE");
-                     ResultSet rows = statement.executeQuery()) {
-                    if (!rows.next()) {
-                        connection.commit();
-                        return obj("mode", "NORMAL", "phase", "NONE");
-                    }
-                    tournamentId = rows.getLong("tournament_id");
-                    status = rows.getString("status");
-                    tournamentStatus = rows.getString("tournament_status");
-                    long current = rows.getLong("current_match_id");
-                    matchId = rows.wasNull() ? null : current;
-                    Timestamp started = rows.getTimestamp("match_started_at");
-                    Timestamp next = rows.getTimestamp("next_start_at");
-                    startedAt = started == null ? null : started.toInstant();
-                    nextAt = next.toInstant();
-                    int a = rows.getInt("planned_score_a");
-                    scoreA = rows.wasNull() ? null : a;
-                    int b = rows.getInt("planned_score_b");
-                    scoreB = rows.wasNull() ? null : b;
-                    long randomSeed = rows.getLong("rng_seed");
-                    seed = rows.wasNull() ? null : randomSeed;
-                }
-
-                if ("FINISHED".equals(status) || !"ACTIVO".equals(tournamentStatus)) {
-                    connection.commit();
-                    return obj("mode", "LIVE", "phase", "FINISHED",
-                            "matchSeconds", MATCH_SECONDS, "breakSeconds", BREAK_SECONDS);
-                }
-
-                // Cada iteración cierra un partido vencido o programa el siguiente.
-                // Como solo hay 15 encuentros, este bucle está estrictamente limitado.
-                for (int step = 0; step < 16; step++) {
-                    if (matchId != null) {
-                        Instant end = startedAt.plusSeconds(MATCH_SECONDS);
-                        if (now.isBefore(end)) {
-                            Map<String, Object> live = runningSnapshot(
-                                    connection, matchId, startedAt, scoreA, scoreB, seed, now);
-                            connection.commit();
-                            return live;
-                        }
-                        MatchSimulation.Report report = MatchSimulation.generate(
-                                scoreA, scoreB, "AUTOMATICA", new Random(seed));
-                        Store.finishMatchScheduled(connection, matchId, scoreA, scoreB, report);
-
-                        // Esta pausa pertenece al tiempo previsto, no al instante
-                        // en el que llegó la siguiente petición HTTP.
-                        nextAt = startedAt.plusSeconds(MATCH_SECONDS + BREAK_SECONDS);
-                        matchId = null;
-                        startedAt = null;
-                        scoreA = null;
-                        scoreB = null;
-                        seed = null;
-                        try (PreparedStatement statement = connection.prepareStatement(
-                                "UPDATE tournament_live_runs SET current_match_id=NULL,"
-                                + " match_started_at=NULL, planned_score_a=NULL,"
-                                + " planned_score_b=NULL, rng_seed=NULL,next_start_at=?"
-                                + " WHERE tournament_id=?")) {
-                            statement.setTimestamp(1, Timestamp.from(nextAt));
-                            statement.setLong(2, tournamentId);
-                            statement.executeUpdate();
-                        }
-                    }
-
-                    Long nextMatch = nextReadyMatch(connection, tournamentId);
-                    if (nextMatch == null) {
-                        try (PreparedStatement statement = connection.prepareStatement(
-                                "UPDATE tournament_live_runs SET status='FINISHED'"
-                                + " WHERE tournament_id=?")) {
-                            statement.setLong(1, tournamentId);
-                            statement.executeUpdate();
-                        }
-                        connection.commit();
-                        return obj("mode", "LIVE", "phase", "FINISHED",
-                                "matchSeconds", MATCH_SECONDS, "breakSeconds", BREAK_SECONDS);
-                    }
-
-                    if (now.isBefore(nextAt)) {
-                        int remaining = (int) Math.max(0,
-                                (Duration.between(now, nextAt).toMillis() + 999) / 1000);
-                        connection.commit();
-                        return obj("mode", "LIVE", "phase", "BREAK",
-                                "nextMatchId", nextMatch,
-                                "remainingSeconds", remaining,
-                                "matchSeconds", MATCH_SECONDS, "breakSeconds", BREAK_SECONDS);
-                    }
-
-                    int a = RNG.nextInt(5);
-                    int b = RNG.nextInt(5);
-                    if (a == b) b = (b + 1) % 5;
-                    long randomSeed = RNG.nextLong();
-                    try (PreparedStatement statement = connection.prepareStatement(
-                            "UPDATE tournament_live_runs SET current_match_id=?,"
-                            + " match_started_at=?,planned_score_a=?,"
-                            + " planned_score_b=?,rng_seed=? WHERE tournament_id=?")) {
-                        statement.setLong(1, nextMatch);
-                        statement.setTimestamp(2, Timestamp.from(nextAt));
-                        statement.setInt(3, a);
-                        statement.setInt(4, b);
-                        statement.setLong(5, randomSeed);
-                        statement.setLong(6, tournamentId);
-                        statement.executeUpdate();
-                    }
-                    matchId = nextMatch;
-                    startedAt = nextAt;
-                    scoreA = a;
-                    scoreB = b;
-                    seed = randomSeed;
-                }
-
-                throw new SQLException("Se superó el máximo de 15 partidos por torneo.");
-            } catch (SQLException | Store.RuleException | RuntimeException ex) {
+                Map<String, Object> live = tickWithin(connection, now);
+                connection.commit();
+                return live;
+            } catch (SQLException | RuntimeException ex) {
                 connection.rollback();
-                if (ex instanceof SQLException sql) throw sql;
-                throw new SQLException("No fue posible avanzar el torneo en vivo", ex);
+                throw ex;
             }
         }
+    }
+
+    /** Caller owns the transaction and coordinator lock; no commit occurs here. */
+    static Map<String, Object> tickWithin(Connection connection, Instant now) throws SQLException {
+        java.sql.Savepoint beforeTick = connection.setSavepoint();
+        try {
+            Map<String, Object> live = advance(connection, now);
+            connection.releaseSavepoint(beforeTick);
+            return live;
+        } catch (SQLException ex) {
+            if (!isLiveSchemaMissing(ex)) throw ex;
+            connection.rollback(beforeTick);
+            connection.releaseSavepoint(beforeTick);
+            return obj("mode", "NORMAL", "phase", "NONE", "migrationRequired", true);
+        } catch (Store.RuleException ex) {
+            throw new SQLException("No fue posible avanzar el torneo en vivo", ex);
+        }
+    }
+
+    private static Map<String, Object> advance(Connection connection, Instant now)
+            throws SQLException, Store.RuleException {
+        long tournamentId;
+        String status;
+        Long matchId;
+        Instant startedAt;
+        Instant nextAt;
+        Integer scoreA, scoreB;
+        Long seed;
+        String tournamentStatus;
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT r.*, t.status AS tournament_status"
+                + " FROM tournament_live_runs r JOIN tournaments t"
+                + " ON t.id=r.tournament_id"
+                + " WHERE t.id=(SELECT MAX(id) FROM tournaments)"
+                + " FOR UPDATE");
+             ResultSet rows = statement.executeQuery()) {
+            if (!rows.next()) {
+                return obj("mode", "NORMAL", "phase", "NONE");
+            }
+            tournamentId = rows.getLong("tournament_id");
+            status = rows.getString("status");
+            tournamentStatus = rows.getString("tournament_status");
+            long current = rows.getLong("current_match_id");
+            matchId = rows.wasNull() ? null : current;
+            Timestamp started = rows.getTimestamp("match_started_at");
+            Timestamp next = rows.getTimestamp("next_start_at");
+            startedAt = started == null ? null : started.toInstant();
+            nextAt = next.toInstant();
+            int a = rows.getInt("planned_score_a");
+            scoreA = rows.wasNull() ? null : a;
+            int b = rows.getInt("planned_score_b");
+            scoreB = rows.wasNull() ? null : b;
+            long randomSeed = rows.getLong("rng_seed");
+            seed = rows.wasNull() ? null : randomSeed;
+        }
+
+        if ("FINISHED".equals(status) || !"ACTIVO".equals(tournamentStatus)) {
+            return obj("tournamentId", tournamentId, "mode", "LIVE", "phase", "FINISHED",
+                    "matchSeconds", MATCH_SECONDS, "breakSeconds", BREAK_SECONDS);
+        }
+
+        // Cada iteración cierra un partido vencido o programa el siguiente.
+        // Como solo hay 15 encuentros, este bucle está estrictamente limitado.
+        for (int step = 0; step < 16; step++) {
+            if (matchId != null) {
+                Instant end = startedAt.plusSeconds(MATCH_SECONDS);
+                if (now.isBefore(end)) {
+                    Map<String, Object> live = runningSnapshot(
+                            connection, matchId, startedAt, scoreA, scoreB, seed, now);
+                    live.put("tournamentId", tournamentId);
+                    return live;
+                }
+                MatchSimulation.Report report = MatchSimulation.generate(
+                        scoreA, scoreB, "AUTOMATICA", new Random(seed));
+                Store.finishMatchScheduled(connection, matchId, scoreA, scoreB, report);
+
+                // Esta pausa pertenece al tiempo previsto, no al instante
+                // en el que llegó la siguiente petición HTTP.
+                nextAt = startedAt.plusSeconds(MATCH_SECONDS + BREAK_SECONDS);
+                matchId = null;
+                startedAt = null;
+                scoreA = null;
+                scoreB = null;
+                seed = null;
+                try (PreparedStatement statement = connection.prepareStatement(
+                        "UPDATE tournament_live_runs SET current_match_id=NULL,"
+                        + " match_started_at=NULL, planned_score_a=NULL,"
+                        + " planned_score_b=NULL, rng_seed=NULL,next_start_at=?"
+                        + " WHERE tournament_id=?")) {
+                    statement.setTimestamp(1, Timestamp.from(nextAt));
+                    statement.setLong(2, tournamentId);
+                    statement.executeUpdate();
+                }
+            }
+
+            Long nextMatch = nextReadyMatch(connection, tournamentId);
+            if (nextMatch == null) {
+                try (PreparedStatement statement = connection.prepareStatement(
+                        "UPDATE tournament_live_runs SET status='FINISHED'"
+                        + " WHERE tournament_id=?")) {
+                    statement.setLong(1, tournamentId);
+                    statement.executeUpdate();
+                }
+                return obj("tournamentId", tournamentId, "mode", "LIVE", "phase", "FINISHED",
+                        "matchSeconds", MATCH_SECONDS, "breakSeconds", BREAK_SECONDS);
+            }
+
+            if (now.isBefore(nextAt)) {
+                int remaining = (int) Math.max(0,
+                        (Duration.between(now, nextAt).toMillis() + 999) / 1000);
+                return obj("tournamentId", tournamentId, "mode", "LIVE", "phase", "BREAK",
+                        "nextMatchId", nextMatch,
+                        "remainingSeconds", remaining,
+                        "matchSeconds", MATCH_SECONDS, "breakSeconds", BREAK_SECONDS);
+            }
+
+            int a = RNG.nextInt(5);
+            int b = RNG.nextInt(5);
+            if (a == b) b = (b + 1) % 5;
+            long randomSeed = RNG.nextLong();
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "UPDATE tournament_live_runs SET current_match_id=?,"
+                    + " match_started_at=?,planned_score_a=?,"
+                    + " planned_score_b=?,rng_seed=? WHERE tournament_id=?")) {
+                statement.setLong(1, nextMatch);
+                statement.setTimestamp(2, Timestamp.from(nextAt));
+                statement.setInt(3, a);
+                statement.setInt(4, b);
+                statement.setLong(5, randomSeed);
+                statement.setLong(6, tournamentId);
+                statement.executeUpdate();
+            }
+            matchId = nextMatch;
+            startedAt = nextAt;
+            scoreA = a;
+            scoreB = b;
+            seed = randomSeed;
+        }
+
+        throw new SQLException("Se superó el máximo de 15 partidos por torneo.");
     }
 
     /** Siguiente partido listo según ronda y posición, igual que el motor normal. */

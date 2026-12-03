@@ -57,7 +57,10 @@
     window.ArenaIcons?.refresh?.();
     document.body.classList.remove("arena-loading");
     document.body.classList.add("arena-ready");
-    const all = $$("main > div > section, main section, main > div > div");
+    const all = page==="home"
+      ? $$("#arena-home > section:not([hidden])")
+      : $$("main > div > section, main section, main > div > div");
+    try {
     const seen = new Set();
     let i = 0;
     for (const el of all) {
@@ -67,8 +70,12 @@
       el.style.animationDelay = `${Math.min(i, 11) * 65}ms`;
       i++;
     }
+    } finally {
+    $("#arena-home-main")?.setAttribute("aria-busy","false");
     $("#arena-skeleton")?.setAttribute("aria-busy", "false");
-    window.setTimeout(() => $("#arena-skeleton")?.remove(), 650);
+    const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    window.setTimeout(() => $("#arena-skeleton")?.remove(), reduced?0:650);
+    }
   }
   /** Mantiene el skeleton hasta completar el CSS/fuentes; con límite si hay red lenta. */
   async function readyForTypography() {
@@ -99,16 +106,19 @@
           ? "DESCANSO" : d.tournament?.status === "FINALIZADO"
             ? "TORNEO FINALIZADO" : d.tournament ? "TORNEO ACTIVO" : "SIN TORNEO";
     }
-    $$("[data-arena-theme]", header).forEach((button) => {
-      button.onclick = () => setTheme(button.dataset.arenaTheme);
-    });
-    setTheme(localStorage.getItem("arena-theme") === "dark" ? "dark" : "light", false);
   }
-  /** Aplica el tema visual definido por la interfaz original. */
+  function initializeTheme(){
+    let mode=document.documentElement.classList.contains("dark")?"dark":"light";
+    try{const saved=localStorage.getItem("arena-theme");if(saved==="dark"||saved==="light")mode=saved;}catch(error){/* storage blocked */}
+    $$("[data-arena-theme]").forEach(button=>{button.onclick=()=>setTheme(button.dataset.arenaTheme);});
+    setTheme(mode,false);
+  }
+  /** Aplica el tema visual, sin depender de almacenamiento disponible. */
   function setTheme(mode, save = true) {
     document.documentElement.classList.toggle("dark", mode === "dark");
     document.documentElement.classList.toggle("light", mode !== "dark");
-    if (save) localStorage.setItem("arena-theme", mode);
+    $$("[data-arena-theme]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.arenaTheme===mode)));
+    if (save) {try{localStorage.setItem("arena-theme", mode);}catch(error){/* storage blocked */}}
   }
   function locateText(root, needle) {
     return $$("span,p,small,strong,div", root).filter(
@@ -129,395 +139,7 @@
   function teamForm(a, logo) {
     return `<div class="arena-team-symbol">${esc(short(a))}</div>${ink(a)}`;
   }
-  function finalTeamStats(teamId, d) {
-    if (!teamId) return null;
-    const games = d.matches.filter(
-      (m) => m.done && m.report && (m.aId === teamId || m.bId === teamId),
-    );
-    if (!games.length) return null;
-    let possession = 0,
-      on = 0,
-      shots = 0;
-    for (const m of games) {
-      const a = m.aId === teamId;
-      const h = m.report.total;
-      possession += a ? h.possessionA : h.possessionB;
-      on += a ? h.onA : h.onB;
-      shots += a ? h.shotsA : h.shotsB;
-    }
-    return {
-      possession: Math.round(possession / games.length),
-      accuracy: shots ? Math.round((100 * on) / shots) : 0,
-      games: games.length,
-    };
-  }
-  /** Pinta inicio y las estadísticas globales del torneo. */
-  function drawHome(d) {
-    const t = d.tournament;
-    const meta = section(0),
-      hero = section(1),
-      kpis = section(2),
-      final = section(3),
-      feat = section(4),
-      leaders = section(5),
-      cta = section(6);
-    if (hero) {
-      const h = $("h1", hero);
-      if (h)
-        h.textContent = t
-          ? t.name.toUpperCase()
-          : "EL TORNEO ESTÁ POR COMENZAR";
-      const ps = $$("p", hero);
-      if (ps[0])
-        ps[0].textContent = t
-          ? "TORNEO " + t.status
-          : "TEMPORADA 2026 · PRÓXIMA EDICIÓN";
-      if (ps[1])
-        ps[1].textContent = t
-          ? "Eliminación directa · 16 equipos · 4 rondas."
-          : "Los equipos y resultados aparecerán al iniciar el torneo.";
-      // Evita repetir estados vacíos en tres paneles; reaparecen cuando hay datos.
-      const hasResults = d.finalized > 0;
-      if (final) final.hidden = !t;
-      if (feat) feat.hidden = !t || !hasResults;
-      if (leaders) leaders.hidden = !t || !hasResults;
-      const links = $$("a", hero);
-      if (links[0]) links[0].href = go("cuadro");
-      if (links[1]) {
-        links[1].href = "#resultados-recientes";
-        links[1].hidden = !hasResults;
-      }
-      // La imagen de la copa y el diseño negro de Stitch permanecen exactamente igual.
-      const content = hero.textContent || "";
-      const whiteNodes = locateText(hero, "COPA PREMIER 2026");
-      whiteNodes.forEach((n) => {
-        if (n.tagName !== "H1") n.textContent = t ? t.name : "Esperando torneo";
-      });
-      for (const n of locateText(hero, "12 / 15"))
-        n.textContent = `${d.finalized} / 15 PARTIDOS`;
-      for (const n of locateText(hero, "15 OCT - 30 NOV"))
-        n.textContent = t
-          ? `${requestDate(t.start)} - ${requestDate(t.end)}`
-          : "PENDIENTE";
-      for (const n of locateText(hero, "5,000,000 CRC"))
-        n.textContent = t ? "₡ " + number(t.prize) + " CRC" : "PENDIENTE";
-      for (const n of locateText(hero, "3.5M al Campeón"))
-        n.textContent = t
-          ? "Premio: ₡ " + number(t.prize)
-          : "Premio por definir";
-      for (const n of locateText(hero, "Copa Premier 2026"))
-        n.textContent = t ? t.name : "Bracket Arena 2026";
-      for (const n of locateText(hero, "SEMIFINALES CONCLUIDAS"))
-        n.textContent = t
-          ? `TORNEO ${t.status} · ${d.finalized}/15 JUGADOS`
-          : "AÚN NO HAY TORNEO";
-      for (const n of locateText(hero, "OFICIAL FCRF"))
-        n.textContent = "EDICIÓN 2026 · ELIMINACIÓN DIRECTA";
-      for (const n of locateText(hero, "GRAN FINAL"))
-        if (n.textContent.trim() === "GRAN FINAL")
-          n.textContent = t
-            ? ["OCTAVOS", "CUARTOS", "SEMIFINALES", "GRAN FINAL"][
-                [1, 2, 3, 4].findIndex((r) =>
-                  d.matches.some((m) => m.round === r && !m.done),
-                )
-              ] || "TORNEO FINALIZADO"
-            : "POR COMENZAR";
-      const roundNames = ["Octavos", "Cuartos", "Semis"];
-      for (let r = 1; r <= 3; r++)
-        for (const n of locateText(hero, roundNames[r - 1] + ":")) {
-          if (n.textContent.includes("/"))
-            n.textContent = `${roundNames[r - 1]}: ${d.matches.filter((m) => m.round === r && m.done).length}/${d.matches.filter((m) => m.round === r).length || [8, 4, 2][r - 1]}`;
-        }
-      const progress = $('[data-arena-progress]', hero) ||
-        $('div[style*="width: 80%"]', hero);
-      if (progress) progress.dataset.arenaProgress = "";
-      if (progress)
-        progress.style.width =
-          (t ? Math.round((d.finalized / 15) * 100) : 0) + "%";
-    }
-    if (meta) {
-      const txt = meta.querySelector("div");
-      if (txt) {
-        const children = locateText(txt, "EDICIÓN NACIONAL");
-        children.forEach(
-          (e) =>
-            (e.textContent = t
-              ? "EDICIÓN 2026"
-              : "EDICIÓN 2026 · INSCRIPCIONES"),
-        );
-      }
-    }
-    if (kpis) {
-      const cards = $$("div.grid > div", kpis);
-      const part = t ? 16 : d.teams.length;
-      const values = [
-        [part, t ? "Equipos participantes" : "Clubes disponibles para inscripción"],
-        [t ? 15 : 0, "Partidos programados"],
-        [
-          d.finalized,
-          `${t ? Math.round((d.finalized / 15) * 100) : 0}% de avance · ${t ? 15 - d.finalized : 0} encuentros restantes`,
-        ],
-        [
-          d.totalGoals,
-          `${d.finalized ? (d.totalGoals / d.finalized).toFixed(2) : "0"} goles por encuentro`,
-        ],
-      ];
-      cards.slice(0, 4).forEach((card, i) => {
-        const p = $$("p", card);
-        if (i === 0 && p.length) p[0].textContent = t
-          ? "EQUIPOS PARTICIPANTES" : "CLUBES REGISTRADOS";
-        if (p.length > 1) p[1].textContent = number(values[i][0]);
-        if (p.length > 2) p[2].textContent = values[i][1];
-        if (i === 2) {
-          locateText(card, "80% AVANCE").forEach((label) => {
-            label.textContent = (t ? Math.round(d.finalized / 15 * 100) : 0) + "% AVANCE";
-          });
-        }
-      });
-    }
-    if (final) {
-      if (!t) {
-        final.firstElementChild.innerHTML = `<div class="arena-section-heading"><span>EL COMBATE POR EL TÍTULO</span><h2>LA GRAN FINAL NACIONAL</h2></div>${note("Al iniciar el torneo y avanzar las eliminatorias, aquí verás a los finalistas y el resultado de la gran final.")}`;
-      } else {
-        const m = d.matches.find((m) => m.round === 4);
-        const names = [m?.aName, m?.bName];
-        const teamIds = [m?.aId, m?.bId];
-        const heads = $$("h3", final);
-        heads.slice(0, 2).forEach((h, i) => {
-          h.textContent = selected(names[i]).toUpperCase();
-          const side =
-            h.closest(".lg\\:col-span-5") || h.closest('[class*="col-span-5"]');
-          if (side) {
-            const paragraphs = $$("p", side);
-            const score = d.scorers.filter((s) => s.teamId === teamIds[i])[0];
-            if (paragraphs[0])
-              paragraphs[0].textContent = score
-                ? `Goleador: ${score.player} (${score.goals} goles simulados)`
-                : "Sin goles individuales registrados";
-            const nums = $$("div", side).filter(
-              (e) =>
-                e.children.length === 0 && e.textContent.includes("VICTORIAS"),
-            );
-            nums.forEach(
-              (e) =>
-                (e.textContent = `${d.matches.filter((x) => x.done && x.winnerId === teamIds[i]).length} victorias en el torneo`),
-            );
-            const stat = finalTeamStats(teamIds[i], d);
-            const labels = locateText(side, "58.4%").concat(
-              locateText(side, "61.2%"),
-              locateText(side, "42.1%"),
-              locateText(side, "46.8%"),
-            );
-            labels.forEach((e) => {
-              e.textContent = e.textContent.includes("EFECTIVIDAD")
-                ? `${stat?.accuracy ?? "—"}%`
-                : `${stat?.possession ?? "—"}%`;
-            });
-            const bars = $$('div[style*="width"]', side);
-            if (stat && bars[0]) bars[0].style.width = stat.possession + "%";
-            if (stat && bars[1]) bars[1].style.width = stat.accuracy + "%";
-          }
-        });
-        const date = locateText(final, "DOMINGO 20:00 CST");
-        date.forEach((e) => (e.textContent = requestDate(t.end)));
-        const stadium = locateText(final, "Estadio Nacional de Costa Rica");
-        stadium.forEach((e) => (e.textContent = "Fecha final del torneo"));
-        const broadcast = locateText(final, "TRANSMISIÓN NACIONAL FHD");
-        broadcast.forEach(
-          (e) =>
-            (e.textContent = m?.done
-              ? "PARTIDO FINALIZADO"
-              : "PARTIDO POR DISPUTARSE"),
-        );
-        const btn = $("button", final);
-        if (btn) {
-          btn.disabled = !m?.done;
-          btn.onclick = () => m?.done && (location.href = go("partido", `&id=${m.id}`));
-        }
-        const counter = locateText(final, "CUENTA REGRESIVA");
-        counter.forEach((e) => (e.textContent = "FECHA DE FINALIZACIÓN"));
-        const score = locateText(final, "02 D");
-        score.forEach((e) => (e.textContent = requestDate(t.end)));
-        if (m?.done) {
-          const target = $("h2", final)?.parentElement;
-          if (target && !target.querySelector(".arena-champion")) {
-            const chip = document.createElement("p");
-            chip.className = "arena-champion";
-            chip.textContent = `🏆 CAMPEÓN: ${t.championName}`;
-            target.appendChild(chip);
-          }
-        }
-      }
-    }
-    drawFeatured(d, feat);
-    drawLeaders(d, leaders);
-    if (cta) {
-      const p = $("h2", cta)?.parentElement.querySelector("p");
-      if (p)
-        p.textContent =
-          t?.status === "ACTIVO"
-            ? "Las inscripciones de esta edición están cerradas. Seguile la pista a los 16 equipos participantes y consultá los resultados."
-            : "Registrá tu equipo para participar en la siguiente edición. El administrador deberá aprobar tu inscripción.";
-      const button = $("button", cta);
-      if (button)
-        button.onclick = () => (location.href = go("equipos"));
-      const a = $("a", cta);
-      if (a) a.href = d.user?.admin ? go("admin") : go("login");
-    }
-    // Detalles de campeonato ficticios que el proyecto no registra no deben afirmarse.
-    const footerSection = section(7);
-    if (footerSection) {
-      const headers = $$("h4", footerSection);
-      const replacements = [
-        [
-          "Eliminación directa",
-          "16 equipos, 4 rondas y un solo campeón. Cada partido clasificará a un ganador.",
-        ],
-        [
-          "Equipos aprobados",
-          "El administrador revisa las solicitudes y habilita la participación antes de iniciar la copa.",
-        ],
-        [
-          "Reportes de partido",
-          "Las simulaciones guardan estadísticas ficticias por tiempo y cronologías; no son métricas deportivas reales.",
-        ],
-      ];
-      headers.slice(0, 3).forEach((h, i) => {
-        h.textContent = replacements[i][0];
-        const p = h.parentElement.parentElement.querySelector("p");
-        if (p) p.textContent = replacements[i][1];
-      });
-    }
-  }
-  /** Lista enfrentamientos destacados según el avance real de las llaves. */
-  function drawFeatured(d, sec) {
-    if (!sec) return;
-    const grid = $("div.grid", sec);
-    if (!grid) return;
-    const rounds = [3, 2, 1, 4];
-    let selectedRound = rounds.find((r) =>
-      d.matches.some((m) => m.round === r && m.done),
-    );
-    if (!selectedRound) selectedRound = 3;
-    function fill(round) {
-      const done = d.matches
-        .filter((m) => m.round === round && m.done)
-        .sort((a, b) => b.position - a.position);
-      const shown = done.slice(0, 4);
-      if (!d.tournament) {
-        grid.innerHTML = note(
-          "Al iniciar el torneo se mostrarán los encuentros y sus resultados.",
-        );
-        return;
-      }
-      if (!shown.length) {
-        grid.innerHTML = note(
-          "Todavía no hay resultados registrados para esta ronda.",
-          "AÚN NO HAY ENFRENTAMIENTOS FINALIZADOS",
-        );
-        return;
-      }
-      grid.innerHTML = shown
-        .map(
-          (
-            m,
-          ) => `<article class="bg-surface rounded-xl p-space-md lg:p-space-lg shadow-md arena-feature-card"><div class="flex justify-between items-center mb-space-md font-label-sm text-label-sm uppercase"><span>● ${["", "Octavos", "Cuartos", "Semifinal", "Final"][m.round]} ${m.position} · FINALIZADO</span><span class="text-on-surface-variant">Partido #${m.id}</span></div>
-      ${[0, 1].map((i) => `<div class="arena-score-row ${i ? "alt" : ""}"><div class="flex items-center gap-space-md min-w-0"><span class="arena-mini-crest">${esc(short(i ? m.bName : m.aName))}</span><div class="truncate"><strong class="font-title-sm text-title-sm uppercase">${esc(i ? m.bName : m.aName)}</strong><small class="block text-on-surface-variant">${m.winnerId === (i ? m.bId : m.aId) ? "Clasificado" : "Eliminado"}</small></div></div><strong class="font-headline-lg text-headline-lg">${i ? m.scoreB : m.scoreA}</strong></div>`).join("")}
-      <div class="arena-event-summary">${esc(
-        (m.report?.events || [])
-          .filter((e) => e.type === "GOL")
-          .slice(0, 4)
-          .map((e) => `${e.minute}' ${e.player}`)
-          .join(" · ") || "Sin goles individuales disponibles",
-      )}</div>
-      <div class="arena-feature-actions"><a href="${go("partido", `&id=${m.id}&play=1`)}" class="text-secondary"><span class="material-symbols-outlined text-sm">play_circle</span> VER REPLAY ANIMADO</a><a class="arena-stats-link" href="${go("partido", `&id=${m.id}`)}">ESTADÍSTICAS COMPLETAS</a></div></article>`,
-        )
-        .join("");
-    }
-    fill(selectedRound);
-    const buttons = $$("button", sec).filter((b) =>
-      /semifinales|cuartos|octavos/i.test(b.textContent),
-    );
-    buttons.forEach((b) => {
-      const n = /semi/i.test(b.textContent)
-        ? 3
-        : /cuartos/i.test(b.textContent)
-          ? 2
-          : 1;
-      b.onclick = () => {
-        fill(n);
-        buttons.forEach((el) => {
-          el.classList.remove("bg-primary", "text-on-primary");
-          el.classList.add("bg-surface-container");
-        });
-        b.classList.add("bg-primary", "text-on-primary");
-        b.classList.remove("bg-surface-container");
-      };
-    });
-    const h = sec.querySelector("h2");
-    if (h) h.textContent = "ENFRENTAMIENTOS DESTACADOS";
-  }
-  /** Genera la clasificación de goleadores desde los eventos almacenados. */
-  function drawLeaders(d, sec) {
-    if (!sec) return;
-    const cards = $$("div.grid > div", sec);
-    const scorerBox = cards[0],
-      disciplineBox = cards[1];
-    if (scorerBox) {
-      const tbody = $("tbody", scorerBox);
-      if (tbody) {
-        tbody.innerHTML = !d.tournament
-          ? `<tr><td colspan="6">${note("Las estadísticas de goleadores aparecerán cuando se inicie el torneo.")}</td></tr>`
-          : !d.scorers.length
-            ? `<tr><td colspan="6">${note("Todavía no se han registrado goles en los partidos jugados.", "SIN GOLES INDIVIDUALES")}</td></tr>`
-            : d.scorers
-                .slice(0, 8)
-                .map(
-                  (s, i) =>
-                    `<tr class="bg-surface-container-lowest hover:bg-surface-container-low transition-colors"><td class="py-2.5 px-3 font-bold text-secondary">${String(i + 1).padStart(2, "0")}</td><td class="py-2.5 px-3 font-title-sm text-title-sm uppercase">${esc(s.player)}</td><td class="py-2.5 px-3 text-on-surface-variant">${esc(s.team)}</td><td class="py-2.5 px-3 text-center">${s.matches}</td><td class="py-2.5 px-3 text-center font-bold">${s.goals}</td><td class="py-2.5 px-3 text-right font-label-sm text-label-sm">${s.matches ? (s.goals / s.matches).toFixed(2) : "—"} G/P</td></tr>`,
-                )
-                .join("");
-      }
-      const p = locateText(scorerBox, "Actualizado al minuto");
-      p.forEach(
-        (el) =>
-          (el.textContent = d.tournament
-            ? `${d.finalized} de 15 partidos registrados · Goleadores simulados`
-            : "Esperando el inicio de la competencia"),
-      );
-      const a = $("a", scorerBox);
-      if (a) {
-        a.href = go("equipos");
-        a.textContent = "VER EQUIPOS →";
-      }
-    }
-    if (disciplineBox) {
-      const metrics = $$("div.grid > div", disciplineBox);
-      metrics.forEach((metric, i) => {
-        const numberEl = $("span", metric),
-          label = metric.querySelectorAll("span")[1],
-          noteEl = metric.querySelectorAll("span")[2];
-        if (numberEl) numberEl.textContent = "—";
-        if (label)
-          label.textContent = i ? "TARJETAS ROJAS" : "TARJETAS AMARILLAS";
-        if (noteEl) noteEl.textContent = "Sin registros de tarjetas";
-      });
-      const last = disciplineBox.querySelector("p");
-      if (last)
-        last.textContent = d.tournament
-          ? `${number(d.totalFouls)} faltas simuladas contabilizadas en ${d.finalized} partidos. Las tarjetas aún no se registran en la base de datos.`
-          : "Las estadísticas disciplinarias estarán disponibles cuando inicie el torneo.";
-      const header = locateText(disciplineBox, "SAPRISSA (1 GOL RECIBIDO)");
-      header.forEach(
-        (el) =>
-          (el.textContent = d.tournament
-            ? "FALTAS REGISTRADAS: " + number(d.totalFouls)
-            : "SIN DATOS"),
-      );
-      const bottom = locateText(disciplineBox, "0 SANCIONES PENDIENTES");
-      bottom.forEach((el) => (el.textContent = "SIN SISTEMA DE SANCIONES"));
-    }
-  }
+  function drawHome(d) { window.ArenaHome.render(d); }
   // ETAPA 2 (ampliación): cuadro móvil accesible, búsqueda global y en vivo.
   // El panorama de escritorio sigue independiente para no alterar su diseño.
   let mobileRoundChoice = null;
@@ -1892,6 +1514,7 @@
    * Usa únicamente goles/eventos hasta el minuto actual recibido del servidor.
    */
   function renderLivePanel(d) {
+    if (page === "home") return; // Inicio tiene sus propios componentes semánticos.
     const main = $("main");
     if (!main) return;
     let panel = $("#arena-live-panel");
@@ -2019,48 +1642,60 @@
   }
 
   /** Consulta periódicamente y sincroniza a todos los espectadores sin recargar. */
+  /** Bound the whole response (headers and JSON body), not only fetch headers. */
+  async function fetchArenaData(controller, timeoutMs) {
+    const timeout=window.setTimeout(()=>controller.abort(),timeoutMs);
+    try {
+      const response=await fetch(base+"/arena-data",{
+        credentials:"same-origin",headers:{Accept:"application/json"},
+        cache:"no-store",signal:controller.signal
+      });
+      let data;
+      try{data=await response.json();}
+      catch(error){if(controller.signal.aborted)throw error;throw new Error("La consulta del torneo devolvió una respuesta inválida.");}
+      if(!response.ok||!data?.ok)throw new Error(data?.error||"No fue posible consultar el torneo.");
+      if(controller.signal.aborted)throw new DOMException("Consulta cancelada","AbortError");
+      return data;
+    }finally{window.clearTimeout(timeout);}
+  }
+
+  let livePollStarted=false;
   function startLivePolling() {
-    if (!["home", "bracket", "admin", "match"].includes(page)) return;
-    async function poll() {
-      if (document.visibilityState === "hidden") {
-        window.setTimeout(poll, 5000);
-        return;
-      }
-      let interval = 4500;
-      try {
-        const response = await fetch(base + "/arena-data", {
-          credentials: "same-origin", headers: { Accept: "application/json" },
-          cache: "no-store"
-        });
-        if (!response.ok) throw new Error("La consulta en vivo falló");
-        const d = await response.json();
-        if (!d.ok) throw new Error(d.error);
+    if(livePollStarted||!["home","bracket","admin","match"].includes(page))return;
+    livePollStarted=true;
+    let timer=null,controller=null,disposed=false,resumeRequested=false,failures=0;
+    const available=()=>!disposed&&document.visibilityState!=="hidden"&&navigator.onLine!==false;
+    const notice=message=>{if(page==="home")window.ArenaHome.connection(message);};
+    function cancelTimer(){if(timer!==null){window.clearTimeout(timer);timer=null;}}
+    function schedule(delay){
+      cancelTimer();
+      if(!available())return;
+      timer=window.setTimeout(()=>{timer=null;void poll();},delay);
+    }
+    function requestImmediate(){
+      if(!available())return;
+      if(controller){resumeRequested=true;return;}
+      schedule(0);
+    }
+    function pause(){
+      cancelTimer();resumeRequested=false;
+      if(controller)controller.abort();
+    }
+    async function poll(){
+      if(controller||!available())return;
+      controller=new AbortController();
+      let interval=5500;
+      try{
+        const d=await fetchArenaData(controller,10000);
+        if(controller.signal.aborted||!available())return;
         const old = state.data;
-        if ((old?.tournament?.id ?? null) !== (d.tournament?.id ?? null)) {
+        if (page !== "home" && (old?.tournament?.id ?? null) !== (d.tournament?.id ?? null)) {
           location.reload();
           return;
         }
-        state.data = d;
         decorateNav(d);
-        if (page === "home") {
-          if (d.finalized !== old?.finalized) drawHome(d);
-          else {
-            // Los goles de la transmisión se reflejan en las métricas y
-            // tabla de goleadores sin esperar al cierre del encuentro.
-            drawLeaders(d, section(5));
-            const cards = $$("div.grid > div", section(2));
-            const values = [
-              d.tournament ? 16 : d.teams.length,
-              d.tournament ? 15 : 0,
-              d.finalized,
-              d.totalGoals
-            ];
-            cards.slice(0, 4).forEach((card, index) => {
-              const labels = $$("p", card);
-              if (labels[1]) labels[1].textContent = number(values[index]);
-            });
-          }
-        }
+        if (page === "home") drawHome(d);
+        state.data = d;
         if (page === "bracket") {
           updateLiveBracket(d);
           const drawer = $("#match-drawer");
@@ -2090,35 +1725,39 @@
           // cuando avanza cada clasificado, sin borrar formularios cada segundo.
           drawAdmin(d);
         }
-        interval = d.live?.phase === "PLAYING" ? 1500
-          : d.live?.phase === "BREAK" ? 2500 : 5500;
-      } catch (error) {
-        console.warn("Sincronización en vivo:", error);
-        interval = 6500;
+
+        failures=0;
+        interval=d.live?.phase==="PLAYING"?1500:d.live?.phase==="BREAK"?1000:5500;
+      }catch(error){
+        if(available()){
+          console.warn("Sincronización en vivo:",error);
+          failures++;
+          notice(state.data?"Conexión interrumpida. Se conservan los últimos datos; intentando reconectar.":"No se pudo consultar el torneo. Intentando reconectar.");
+          interval=Math.min(15000,1500*Math.pow(2,Math.min(failures,4)));
+        }
+      }finally{
+        controller=null;
+        const now=resumeRequested;resumeRequested=false;
+        schedule(now?0:interval);
       }
-      window.setTimeout(poll, interval);
     }
-    window.setTimeout(poll, 1500);
+    document.addEventListener("visibilitychange",()=>{
+      if(document.visibilityState==="hidden")pause();else requestImmediate();
+    });
+    window.addEventListener("offline",()=>{pause();notice("Sin conexión. Los datos mostrados no se están actualizando.");});
+    window.addEventListener("online",requestImmediate);
+    window.addEventListener("pagehide",()=>{disposed=true;pause();});
+    window.addEventListener("pageshow",event=>{if(event.persisted){disposed=false;requestImmediate();}});
+    if(page==="home")window.ArenaHome.setRetry(requestImmediate);
+    if(navigator.onLine===false)notice("Sin conexión. Esperando que se restablezca la red.");
+    schedule(state.data?1500:0);
   }
 
   /** Consulta /arena-data y activa la página y sus animaciones. */
   async function initialize() {
     try {
-      const ctrl = new AbortController(),
-        timeout = setTimeout(() => ctrl.abort(), 16000);
-      let response;
-      try {
-        response = await fetch(`${base}/arena-data`, {
-          credentials: "same-origin",
-          signal: ctrl.signal,
-          headers: { Accept: "application/json" },
-        });
-      } finally {
-        clearTimeout(timeout);
-      }
-      const data = await response.json();
-      if (!response.ok || !data.ok)
-        throw new Error(data.error || "No fue posible consultar el torneo.");
+      initializeTheme();
+      const data = await fetchArenaData(new AbortController(),16000);
       state.data = data;
       decorateNav(data);
       if (data.live?.migrationRequired && data.user?.admin) {
@@ -2146,11 +1785,11 @@
       startLivePolling();
     } catch (e) {
       console.error("Error cargando las estadísticas de torneo:", e);
-      bannerError(
-        e.name === "AbortError"
-          ? "La base de datos tardó demasiado en responder. Intentá actualizar la página."
-          : e.message,
-      );
+      const message=e.name==="AbortError"?"La base de datos tardó demasiado en responder.":e.message;
+      if(page==="home"&&window.ArenaHome){
+        window.ArenaHome.unavailable(message);
+        startLivePolling();
+      }else bannerError(message);
     } finally {
       await readyForTypography();
       reveal();

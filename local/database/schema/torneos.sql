@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS tournaments (
  end_date DATE NOT NULL,
  prize_crc DECIMAL(14,2) NOT NULL,
  status ENUM('ACTIVO','FINALIZADO') NOT NULL,
+ creation_mode ENUM('UNKNOWN','MANUAL','INSTANT','LIVE') NOT NULL DEFAULT 'UNKNOWN',
  champion_team_id BIGINT UNSIGNED NULL,
  active_slot TINYINT UNSIGNED NULL,
  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -71,6 +72,7 @@ CREATE TABLE IF NOT EXISTS matches (
  winner_id BIGINT UNSIGNED NULL,
  status ENUM('PENDIENTE','FINALIZADO') NOT NULL DEFAULT 'PENDIENTE',
  played_at DATETIME NULL,
+ result_source ENUM('UNKNOWN','MANUAL','INDIVIDUAL','INSTANT','LIVE') NOT NULL DEFAULT 'UNKNOWN',
  UNIQUE KEY uq_match_position (tournament_id, round_no, match_no),
  KEY idx_match_round (tournament_id, round_no),
  CONSTRAINT chk_round CHECK (round_no BETWEEN 1 AND 4),
@@ -158,3 +160,17 @@ CREATE TABLE IF NOT EXISTS tournament_live_runs (
             AND rng_seed IS NOT NULL AND planned_score_a <> planned_score_b)
     )
 ) ENGINE=InnoDB;
+
+-- BracketArena: modalidad y procedencia. Ejecutar como administrador MySQL.
+-- Idempotente: conserva resultados, fechas, cuentas e IDs existentes.
+USE torneos;
+SET @arena_sql = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='tournaments' AND column_name='creation_mode'),
+  'SELECT 1', 'ALTER TABLE tournaments ADD COLUMN creation_mode ENUM(''UNKNOWN'',''MANUAL'',''INSTANT'',''LIVE'') NOT NULL DEFAULT ''UNKNOWN''');
+PREPARE arena_stmt FROM @arena_sql;
+EXECUTE arena_stmt;
+DEALLOCATE PREPARE arena_stmt;
+SET @arena_sql = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='matches' AND column_name='result_source'),
+  'SELECT 1', 'ALTER TABLE matches ADD COLUMN result_source ENUM(''UNKNOWN'',''MANUAL'',''INDIVIDUAL'',''INSTANT'',''LIVE'') NOT NULL DEFAULT ''UNKNOWN''');
+PREPARE arena_stmt FROM @arena_sql;
+EXECUTE arena_stmt;
+DEALLOCATE PREPARE arena_stmt;
