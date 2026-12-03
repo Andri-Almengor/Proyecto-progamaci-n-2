@@ -18,7 +18,7 @@
 
 <div class="arena-page-heading arena-bracket-page-heading">
   <div class="arena-page-heading-copy">
-    <span class="arena-page-eyebrow">TORNEO ELIMINATORIO</span>
+    
     <h1 id="arena-bracket-title">Cuadro eliminatorio</h1>
   </div>
   <div class="arena-bracket-heading-actions">
