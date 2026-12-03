@@ -54,3 +54,7 @@ Desde la raíz, `python tools/sync_to_render.py --check` verifica que los archiv
 - En **Administración → Editar nombre del administrador** también podés corregir tu propio nombre; la sesión se actualiza de inmediato y el cambio persiste en PostgreSQL.
 - **Administración → Agregar equipo manualmente** crea un club y permite aprobarlo desde el inicio. El formulario está protegido por CSRF y se bloquea durante un torneo activo; los usuarios normales no pueden utilizarlo.
 - La aprobación habilita clubes candidatos; los 16 participantes se eligen manualmente (o al azar) en **Crear nuevo torneo**.
+
+## Inicio dinámico: actualización
+
+Respaldá PostgreSQL antes del despliegue. `DatabaseBootstrap` agrega las columnas de modalidad y origen mediante `ADD COLUMN IF NOT EXISTS`. Conservá cuentas y resultados; verificá `/health`, `/arena-data` e Inicio. [Guía de entrega](../docs/INICIO_DINAMICO_ENTREGA.md). No ejecutar scripts MySQL en PostgreSQL.

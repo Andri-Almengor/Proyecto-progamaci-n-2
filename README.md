@@ -21,7 +21,7 @@ Abrí **esa carpeta `local/`** en NetBeans. Conserva sus archivos `nbproject/`, 
 
 Render ejecuta exclusivamente la copia de `render/` mediante **Java 21, Maven y Tomcat 11**. Puede usarse [`render.yaml`](render.yaml) desde **New > Blueprint**, o un Web Service Docker con **Root Directory: `render`**, **Dockerfile Path: `./Dockerfile`** y **Docker Context: `.`**. Configurá `DB_URL`, `DB_USER` y `DB_PASSWORD` como secretos. La URL de producción usa `/app` (sin `/BracketArena`).
 
-> **Importante:** Render no puede acceder a la base MySQL de tu computadora a través de `localhost`. Antes de publicar, prepará una base MySQL externa y persistente, aplicá el esquema y cambiá las contraseñas demostrativas. No publicamos ni creamos una base de datos automáticamente.
+> **Importante:** Render utiliza PostgreSQL persistente, no el MySQL de tu computadora. Configurá la base y credenciales según la guía de Render. El bootstrap aplica el esquema y las columnas nuevas sin eliminar resultados. No se transfieren automáticamente datos MySQL.
 
 Guía completa de configuración: [`render/README.md`](render/README.md).
 
@@ -36,4 +36,8 @@ python tools/sync_to_render.py --check
 
 Esto sincroniza código Java/JSP/JavaScript, SQL, Maven y pruebas, **sin reemplazar** el `Dockerfile`, el script de inicio, la guía y la configuración exclusiva de Render. CI comprueba ambas versiones en cada PR.
 
-Las ejecuciones gratuitas de Render pueden suspenderse por inactividad, por lo que una simulación en vivo que dependa de memoria puede detenerse ante una suspensión o reinicio. Para uso continuo, elegí una instancia que no se suspenda y contemplá persistir/reanudar la simulación.
+Render gratuito puede suspenderse por inactividad. La transmisión persiste su reloj y avanza al recibir la siguiente consulta; no depende de una pestaña abierta.
+
+## Actualización de Inicio dinámico
+
+Consultá [la guía de actualización y validación](docs/INICIO_DINAMICO_ENTREGA.md). En MySQL existente se debe respaldar, detener Tomcat y aplicar `local/database/migrations/upgrade_tournament_modes.sql` antes de desplegar. En PostgreSQL la migración es automática durante el arranque. No ejecutar el instalador de demostración sobre una base existente.

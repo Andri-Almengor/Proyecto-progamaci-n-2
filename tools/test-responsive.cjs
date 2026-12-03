@@ -31,6 +31,7 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
       await page.goto(base + "/app?view=" + view,{waitUntil:"domcontentloaded"});
       await page.locator("body.arena-ready").waitFor({timeout:25000});
       await page.locator("main").waitFor({state:"visible",timeout:8000});
+      assert.deepEqual(errors, [], "Excepciones en carga inicial: " + view);
       await page.locator("#arena-skeleton").waitFor({state:"detached",timeout:8000});
       assert.equal(await page.getByText("NO SE PUDIERON CARGAR LOS DATOS DEL TORNEO",{exact:true}).count(),0,
         "Error de renderizado en " + view);
@@ -114,6 +115,8 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
       return result;
     }
 
+    const denied=await page.request.post(base+"/app",{form:{action:"tournament.simulateAll"},maxRedirects:0});
+    assert.equal(denied.status(),403);
     // Vistas públicas: no se exponen opciones del administrador.
     for (const width of widths) {
       for (const [view,selector] of [

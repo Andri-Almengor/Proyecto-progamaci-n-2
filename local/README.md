@@ -25,7 +25,7 @@ Aplicación web **Java (JSP + Servlets + JDBC + MySQL)**, con panel administrati
 
 **Nuevo:** todas las instrucciones, scripts de creación de tablas, usuario MySQL, instalación completa con **20 equipos 2026** y comprobaciones están en **[database/README.md](database/README.md)**.
 
-**Para una instalación nueva**, abrí en MySQL Workbench el archivo **`database/instalacion_completa_2026.sql`** y ejecutá todas sus instrucciones. Crea la base `torneos`, las diez tablas, el administrador web de demostración y **16 equipos aprobados + 4 pendientes**. No necesitás ejecutar `torneos.sql` ni `demo_20_equipos.sql` por separado si usaste el instalador completo.
+**Para una instalación nueva**, abrí en MySQL Workbench el archivo **`database/instalacion_completa_2026.sql`** y ejecutá todas sus instrucciones. Crea la base `torneos`, las diez tablas, el administrador web de demostración y **20 equipos aprobados**. No necesitás ejecutar `torneos.sql` ni `demo_20_equipos.sql` por separado si usaste el instalador completo.
 
 **Si ya tenés una base**, respaldala y ejecutá `database/seeds/demo_20_equipos.sql` para agregar solo equipos faltantes. Podés ejecutar `database/migrations/upgrade_match_simulations.sql` cuando tu esquema antiguo no tenga los informes deportivos. **No combinés** las semillas de 16 y de 20 equipos.
 
@@ -113,8 +113,12 @@ La barra superior es compartida por todas las páginas. Los visitantes reciben e
 
 ## Si aún aparece el encabezado viejo en NetBeans/Tomcat
 
-Si ves «VISITANTE», «SIN INICIAR SESIÓN», un avatar ficticio o «DATOS ACTUALIZADOS», tu navegador probablemente está viendo un despliegue anterior. Ejecutá en PowerShell `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verificar-despliegue.ps1` y consultá **[docs/DESPLIEGUE_NETBEANS.md](docs/DESPLIEGUE_NETBEANS.md)**. El servidor actual debe devolver la cabecera `X-Bracket-Arena-UI: 2026-11-26-tactics-r5`. No es necesario reinstalar MySQL.
+Si ves «VISITANTE», «SIN INICIAR SESIÓN», un avatar ficticio o «DATOS ACTUALIZADOS», tu navegador probablemente está viendo un despliegue anterior. Ejecutá en PowerShell `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verificar-despliegue.ps1` y consultá **[docs/DESPLIEGUE_NETBEANS.md](docs/DESPLIEGUE_NETBEANS.md)**. El servidor actual debe devolver la cabecera `X-Bracket-Arena-UI: 2026-12-03-responsive-r9`. No es necesario reinstalar MySQL.
 
 
 ### Replay táctico mejorado (etapa 3)
 El encuentro finalizado se reproduce en una cancha 2D con 22 fichas, formaciones dinámicas, trayectorias continuas del balón (pases y centros), presión, recuperación y tiros visuales. Se puede pausar, avanzar por eventos, cambiar entre 1x/2x y buscar un minuto con el teclado o ratón. La visualización es **ilustrativa**: solo los eventos de goles del reporte de MySQL incrementan el marcador. No se almacenan posiciones ni se recalculan los resultados.
+
+## Actualización de Inicio dinámico
+
+Respaldá MySQL y detené Tomcat. Ejecutá con un administrador `database/migrations/upgrade_live_tournaments.sql` si falta la tabla de transmisión y `database/migrations/upgrade_tournament_modes.sql` antes de arrancar el nuevo WAR. Son incrementales; los históricos sin origen quedan como `UNKNOWN`. No ejecutes el instalador completo sobre una base existente. [Guía de entrega](../docs/INICIO_DINAMICO_ENTREGA.md).

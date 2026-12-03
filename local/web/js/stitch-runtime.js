@@ -58,8 +58,9 @@
     document.body.classList.remove("arena-loading");
     document.body.classList.add("arena-ready");
     const all = page==="home"
-      ? $("#arena-home > section:not([hidden])")
-      : $("main > div > section, main section, main > div > div");
+      ? $$("#arena-home > section:not([hidden])")
+      : $$("main > div > section, main section, main > div > div");
+    try {
     const seen = new Set();
     let i = 0;
     for (const el of all) {
@@ -69,10 +70,12 @@
       el.style.animationDelay = `${Math.min(i, 11) * 65}ms`;
       i++;
     }
+    } finally {
     $("#arena-home-main")?.setAttribute("aria-busy","false");
     $("#arena-skeleton")?.setAttribute("aria-busy", "false");
     const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     window.setTimeout(() => $("#arena-skeleton")?.remove(), reduced?0:650);
+    }
   }
   /** Mantiene el skeleton hasta completar el CSS/fuentes; con límite si hay red lenta. */
   async function readyForTypography() {
@@ -107,14 +110,14 @@
   function initializeTheme(){
     let mode=document.documentElement.classList.contains("dark")?"dark":"light";
     try{const saved=localStorage.getItem("arena-theme");if(saved==="dark"||saved==="light")mode=saved;}catch(error){/* storage blocked */}
-    $("[data-arena-theme]").forEach(button=>{button.onclick=()=>setTheme(button.dataset.arenaTheme);});
+    $$("[data-arena-theme]").forEach(button=>{button.onclick=()=>setTheme(button.dataset.arenaTheme);});
     setTheme(mode,false);
   }
   /** Aplica el tema visual, sin depender de almacenamiento disponible. */
   function setTheme(mode, save = true) {
     document.documentElement.classList.toggle("dark", mode === "dark");
     document.documentElement.classList.toggle("light", mode !== "dark");
-    $("[data-arena-theme]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.arenaTheme===mode)));
+    $$("[data-arena-theme]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.arenaTheme===mode)));
     if (save) {try{localStorage.setItem("arena-theme", mode);}catch(error){/* storage blocked */}}
   }
   function locateText(root, needle) {
