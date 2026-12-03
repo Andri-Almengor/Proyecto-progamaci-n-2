@@ -41,7 +41,7 @@ public final class ArenaDataServlet extends HttpServlet {
     }
 
     /** Convierte las estadísticas de un tiempo a la estructura esperada por Stitch. */
-    private static Map<String, Object> half(MatchSimulation.Half period) {
+    private static Map<String, Object> half(MatchSimulation.Half period, MatchSimulation.Report report) {
         return object(
                 "period", period.number,
                 "possessionA", period.possessionA,
@@ -59,7 +59,11 @@ public final class ArenaDataServlet extends HttpServlet {
                 "foulsA", period.foulsA,
                 "foulsB", period.foulsB,
                 "goalsA", period.goalsA,
-                "goalsB", period.goalsB);
+                "goalsB", period.goalsB,
+                "yellowA", report.disciplineRecorded ? MatchSimulation.countCards(report.events, period.number, "A", "AMARILLA", 90) : null,
+                "yellowB", report.disciplineRecorded ? MatchSimulation.countCards(report.events, period.number, "B", "AMARILLA", 90) : null,
+                "redA", report.disciplineRecorded ? MatchSimulation.countCards(report.events, period.number, "A", "ROJA", 90) : null,
+                "redB", report.disciplineRecorded ? MatchSimulation.countCards(report.events, period.number, "B", "ROJA", 90) : null);
     }
 
     /**
@@ -150,7 +154,7 @@ public final class ArenaDataServlet extends HttpServlet {
             Map<String, Map<String, Object>> scorersByKey = new HashMap<>();
 
             int finalizedGoals = 0, liveGoals = 0;
-            int totalFouls = 0;
+            int totalFouls = 0, yellow = 0, red = 0, disciplineCovered = 0, disciplineExpected = 0;
 
             // Los números de contacto son privados para visitantes y otros usuarios.
             for (Store.Team team : state.teams) {
@@ -193,15 +197,22 @@ public final class ArenaDataServlet extends HttpServlet {
                                 "ready", !game.done() && game.aId != null && game.bId != null);
 
                 if (game.done()) {
+                    disciplineExpected++;
                     if (game.scoreA != null && game.scoreB != null) finalizedGoals += game.scoreA + game.scoreB;
                     MatchSimulation.Report report = snapshot.reports().get(game.id);
                     if (report != null) {
                         Map<String, Object> reportJson =
                                 object(
                                         "mode", report.mode,
-                                        "first", half(report.first),
-                                        "second", half(report.second),
-                                        "total", half(report.total()));
+                                        "disciplineRecorded", report.disciplineRecorded,
+                                        "first", half(report.first, report),
+                                        "second", half(report.second, report),
+                                        "total", half(report.total(), report));
+                        if (report.disciplineRecorded) {
+                            disciplineCovered++;
+                            yellow += MatchSimulation.countCards(report.events, 0, null, "AMARILLA", 90);
+                            red += MatchSimulation.countCards(report.events, 0, null, "ROJA", 90);
+                        }
 
                         List<Object> events = new ArrayList<>();
                         for (MatchSimulation.Event event : report.events) {
@@ -265,9 +276,13 @@ public final class ArenaDataServlet extends HttpServlet {
                             + ((Number) second.get("foulsA")).intValue()
                             + ((Number) second.get("foulsB")).intValue();
 
-                    // Actualizar temporalmente la tabla de goleadores.
+                    disciplineExpected++;
+                    if (Boolean.TRUE.equals(live.get("disciplineRecorded"))) disciplineCovered++;
+                    // Actualizar temporalmente la tabla de goleadores y disciplina visible.
                     for (Object item : (List<?>) live.get("events")) {
                         Map<?, ?> event = (Map<?, ?>) item;
+                        if ("AMARILLA".equals(event.get("type"))) yellow++;
+                        if ("ROJA".equals(event.get("type"))) red++;
                         if (!"GOL".equals(event.get("type"))) continue;
                         boolean home = "A".equals(event.get("side"));
                         Long teamId = home ? game.aId : game.bId;
@@ -396,13 +411,13 @@ public final class ArenaDataServlet extends HttpServlet {
                             object(
                                     "fouls",
                                     totalFouls,
-                                    "yellow",
-                                    null,
-                                    "red",
-                                    null,
-                                    "explanation",
-                                    "El sistema registra faltas simuladas, pero todavía no registra"
-                                        + " tarjetas amarillas o rojas."));
+                                    "yellow", disciplineCovered > 0 ? yellow : null,
+                                    "red", disciplineCovered > 0 ? red : null,
+                                    "covered", disciplineCovered,
+                                    "expected", disciplineExpected,
+                                    "explanation", disciplineCovered < disciplineExpected
+                                        ? "Cobertura parcial: los partidos históricos no registraban tarjetas."
+                                        : "Tarjetas simuladas registradas hasta el minuto actual."));
 
             StringBuilder output = new StringBuilder(19000);
             appendJson(output, root);

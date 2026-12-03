@@ -232,6 +232,8 @@
     function update(minute, speed) {
       const current = frame(minute, config.id, events);
       const fractional = current.progress > .000001;
+      const revealed=events.filter(e=>Number(e.minute)<=Math.floor(current.minute)&&(e.type==="AMARILLA"||e.type==="ROJA"));
+      const cardNow=revealed.find(e=>Number(e.minute)===Math.floor(current.minute));
       const transition = previousMinute == null || fractional ? "0ms" :
         clamp(Math.round(160 / (Number(speed) || 1)), 50, 200) + "ms";
       for (let i = 0; i < elements.length; i++) {
@@ -241,6 +243,9 @@
         player.style.top = position.y.toFixed(3) + "%";
         player.style.transitionDuration = transition;
         player.dataset.active = String(i === current.carrier);
+        const booked=revealed.filter(e=>e.side===position.team&&e.player==="Jugador #"+position.number);
+        player.dataset.card=booked.some(e=>e.type==="ROJA")?"ROJA":booked.some(e=>e.type==="AMARILLA")?"AMARILLA":"";
+        player.hidden=player.dataset.card==="ROJA";
       }
       if (ballNode) {
         ballNode.style.left = current.ball.x.toFixed(3) + "%";
@@ -264,7 +269,9 @@
       field.dataset.possession = current.side;
       overlay.textContent = current.goal ? "¡GOL! " +
         (current.side === "A" ? home : away) : "";
-      overlay.dataset.visible = String(current.goal && current.progress < .25);
+      if(!current.goal&&cardNow)overlay.textContent=(cardNow.type==="ROJA"?"TARJETA ROJA":"TARJETA AMARILLA")+" · "+(cardNow.side==="A"?home:away)+" · "+cardNow.player;
+      overlay.dataset.card=!current.goal&&cardNow?cardNow.type:"";
+      overlay.dataset.visible = String((current.goal||!!cardNow) && current.progress < .25);
       previousMinute = current.minute;
       return current;
     }

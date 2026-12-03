@@ -56,12 +56,14 @@ public final class MatchSimulation {
         public final Half first, second;
         public final List<Event> events;
         public final String mode;
+        public final boolean disciplineRecorded;
 
-        Report(Half first, Half second, List<Event> events, String mode) {
+        Report(Half first, Half second, List<Event> events, String mode, boolean disciplineRecorded) {
             this.first = first;
             this.second = second;
             this.events = Collections.unmodifiableList(events);
             this.mode = mode;
+            this.disciplineRecorded = disciplineRecorded;
         }
 
         public Half total() {
@@ -139,7 +141,50 @@ public final class MatchSimulation {
         stats(second, rng);
         ensureShots(first);
         ensureShots(second);
-        return new Report(first, second, events, mode);
+        boolean recorded = !"RECONSTRUIDA".equals(mode);
+        // Append after the original RNG sequence: scores, goals, substitutions and statistics
+        // remain deterministic and unchanged for a previously assigned live seed.
+        if (recorded) addCards(events, first, second, rng);
+        events.sort(Comparator.comparingInt((Event e) -> e.minute).thenComparing(e -> e.type));
+        return new Report(first, second, events, mode, recorded);
+    }
+
+    /** Direct reds are infrequent. Only unambiguously present starters can be booked;
+     *  an expelled defender never scores or appears in a substitution later. */
+    private static void addCards(List<Event> events, Half first, Half second, Random rng) {
+        for (String side : List.of("A", "B")) {
+            List<Integer> eligible = new ArrayList<>();
+            for (int number = 2; number <= 11; number++) {
+                String player = "Jugador #" + number;
+                if (events.stream().noneMatch(e -> e.side.equals(side) && player.equals(e.outgoing))) eligible.add(number);
+            }
+            Collections.shuffle(eligible, rng);
+            int red = -1;
+            if (rng.nextInt(100) < 16) {
+                for (int number : eligible) {
+                    if (number <= 5) { red = number; break; }
+                }
+                if (red != -1) {
+                    events.add(new Event(between(rng, 20, 89), "ROJA", side, "Jugador #" + red, null));
+                    eligible.remove(Integer.valueOf(red));
+                }
+            }
+            int yellows = Math.min(eligible.size(), between(rng, 0, 4));
+            for (int i = 0; i < yellows; i++) {
+                events.add(new Event(between(rng, 1, 90), "AMARILLA", side, "Jugador #" + eligible.get(i), null));
+            }
+        }
+        // Every booking corresponds to at least one foul in that half.
+        for (Half h : List.of(first, second)) {
+            h.foulsA = Math.max(h.foulsA, countCards(events, h.number, "A", null, 90));
+            h.foulsB = Math.max(h.foulsB, countCards(events, h.number, "B", null, 90));
+        }
+    }
+
+    public static int countCards(List<Event> events, int half, String side, String type, int minute) {
+        return (int) events.stream().filter(e -> ("AMARILLA".equals(e.type) || "ROJA".equals(e.type))
+                && (type == null || type.equals(e.type)) && (side == null || side.equals(e.side))
+                && e.minute <= minute && (half == 0 || (e.minute <= 45 ? 1 : 2) == half)).count();
     }
 
     /** Distribuye métricas plausibles en un tiempo de 45 minutos. */
@@ -170,9 +215,10 @@ public final class MatchSimulation {
     /** Inserta los dos tiempos y los eventos en la transacción recibida. */
     public static void save(Connection c, long matchId, Report report) throws SQLException {
         try (PreparedStatement p =
-                c.prepareStatement("INSERT INTO match_simulations(match_id,mode) VALUES (?,?)")) {
+                c.prepareStatement("INSERT INTO match_simulations(match_id,mode,discipline_recorded) VALUES (?,?,?)")) {
             p.setLong(1, matchId);
             p.setString(2, report.mode);
+            p.setBoolean(3, report.disciplineRecorded);
             p.executeUpdate();
         }
         try (PreparedStatement p =
@@ -222,12 +268,14 @@ public final class MatchSimulation {
     /** Reconstruye un informe ya guardado a partir de sus tablas SQL. */
     public static Report read(Connection c, long matchId) throws SQLException {
         String mode;
+        boolean disciplineRecorded;
         try (PreparedStatement p =
-                c.prepareStatement("SELECT mode FROM match_simulations WHERE match_id=?")) {
+                c.prepareStatement("SELECT mode,discipline_recorded FROM match_simulations WHERE match_id=?")) {
             p.setLong(1, matchId);
             try (ResultSet r = p.executeQuery()) {
                 if (!r.next()) return null;
                 mode = r.getString(1);
+                disciplineRecorded = r.getBoolean(2);
             }
         }
         Half[] halves = {new Half(1), new Half(2)};
@@ -282,6 +330,6 @@ public final class MatchSimulation {
                 }
             }
         }
-        return new Report(halves[0], halves[1], events, mode);
+        return new Report(halves[0], halves[1], events, mode, disciplineRecorded);
     }
 }

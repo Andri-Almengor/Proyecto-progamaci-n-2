@@ -6,6 +6,7 @@ USE torneos;
 CREATE TABLE IF NOT EXISTS match_simulations (
  match_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
  mode ENUM('MANUAL','AUTOMATICA','RECONSTRUIDA') NOT NULL,
+ discipline_recorded BOOLEAN NOT NULL DEFAULT FALSE,
  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
  CONSTRAINT fk_sim_match FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
@@ -32,7 +33,7 @@ CREATE TABLE IF NOT EXISTS match_events (
  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
  match_id BIGINT UNSIGNED NOT NULL,
  minute_no TINYINT UNSIGNED NOT NULL,
- event_type ENUM('GOL','CAMBIO') NOT NULL,
+ event_type ENUM('GOL','CAMBIO','AMARILLA','ROJA') NOT NULL,
  team_side ENUM('A','B') NOT NULL,
  player_name VARCHAR(80) NOT NULL,
  player_out VARCHAR(80) NULL,
@@ -40,3 +41,16 @@ CREATE TABLE IF NOT EXISTS match_events (
  CONSTRAINT fk_event_match FOREIGN KEY (match_id) REFERENCES match_simulations(match_id) ON DELETE CASCADE,
  CONSTRAINT chk_event_minute CHECK (minute_no BETWEEN 1 AND 90)
 ) ENGINE=InnoDB;
+
+-- Tarjetas simuladas. Detener Tomcat y finalizar la transmisión antes de aplicar.
+USE torneos;
+SET @arena_sql = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='match_simulations' AND column_name='discipline_recorded'),
+  'SELECT 1', 'ALTER TABLE match_simulations ADD COLUMN discipline_recorded BOOLEAN NOT NULL DEFAULT FALSE');
+PREPARE arena_stmt FROM @arena_sql;
+EXECUTE arena_stmt;
+DEALLOCATE PREPARE arena_stmt;
+SET @arena_sql = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='match_events' AND column_name='event_type' AND column_type LIKE '%AMARILLA%' AND column_type LIKE '%ROJA%'),
+  'SELECT 1', 'ALTER TABLE match_events MODIFY COLUMN event_type ENUM(''GOL'',''CAMBIO'',''AMARILLA'',''ROJA'') NOT NULL');
+PREPARE arena_stmt FROM @arena_sql;
+EXECUTE arena_stmt;
+DEALLOCATE PREPARE arena_stmt;

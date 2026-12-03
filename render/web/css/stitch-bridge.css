@@ -1661,3 +1661,14 @@ body[data-arena-page="auth"] .arena-auth-wrap { max-width: 480px; }
 @media (max-width:360px) { .arena-bracket-summary { gap:.45rem; } .arena-bracket-summary > div { padding:.6rem .4rem; } }
 #bracket-viewport:has(.arena-bracket-empty) { min-height:0 !important; }
 @media (min-width:1400px) { .arena-bracket-controls { top:112px; } }
+
+/* Cards are persisted match events, not decorative random animations. */
+.arena-discipline-card{display:inline-block;flex:none;width:14px;height:20px;border-radius:2px;background:#eab308;border:1px solid #8e6b0a}
+.arena-discipline-card[data-card="ROJA"]{background:#b91c1c;border-color:#7f1d1d}
+.arena-pitch-player[data-card="AMARILLA"]{outline:2px solid #fde047;outline-offset:2px}
+.arena-pitch-player[hidden]{display:none!important}
+.arena-pitch-moment[data-card="AMARILLA"]{background:#facc15;color:#171717}
+.arena-pitch-moment[data-card="ROJA"]{background:#b91c1c;color:#fff}
+.arena-discipline-match-stats{display:grid;gap:.5rem;margin-top:1rem}
+.arena-discipline-match-stats>div{display:flex;gap:.5rem;align-items:center;justify-content:space-between;padding:.5rem;border-bottom:1px solid #8884}
+.arena-discipline-match-stats>div span{flex:1}

@@ -48,6 +48,37 @@ public class MatchSimulationTest {
     }
 
     @Test
+    void cardsAreDeterministicAndNeverAlterScore() {
+        int yellows = 0, reds = 0;
+        for (int seed = 0; seed < 200; seed++) {
+            MatchSimulation.Report a = MatchSimulation.generate(3, 1, "AUTOMATICA", new Random(seed));
+            MatchSimulation.Report b = MatchSimulation.generate(3, 1, "AUTOMATICA", new Random(seed));
+            assertTrue(a.disciplineRecorded);
+            assertEquals(3, a.total().goalsA);
+            assertEquals(1, a.total().goalsB);
+            assertEquals(a.events.size(), b.events.size());
+            for (int i = 0; i < a.events.size(); i++) {
+                MatchSimulation.Event e = a.events.get(i), f = b.events.get(i);
+                assertEquals(e.type + e.side + e.player + e.minute, f.type + f.side + f.player + f.minute);
+                if ("ROJA".equals(e.type)) {
+                    reds++;
+                    assertTrue(a.events.stream().noneMatch(other -> other != e && other.side.equals(e.side)
+                            && (("GOL".equals(other.type) && other.player.equals(e.player)) || e.player.equals(other.outgoing))));
+                }
+                if ("AMARILLA".equals(e.type)) yellows++;
+            }
+            for (String side : java.util.List.of("A", "B")) {
+                assertTrue(MatchSimulation.countCards(a.events, 1, side, null, 90) <= ("A".equals(side) ? a.first.foulsA : a.first.foulsB));
+                assertTrue(MatchSimulation.countCards(a.events, 2, side, null, 90) <= ("A".equals(side) ? a.second.foulsA : a.second.foulsB));
+            }
+        }
+        assertTrue(yellows > reds && reds > 0);
+        MatchSimulation.Report historical = MatchSimulation.generate(3, 1, "RECONSTRUIDA", new Random(1));
+        assertFalse(historical.disciplineRecorded);
+        assertEquals(0, MatchSimulation.countCards(historical.events, 0, null, null, 90));
+    }
+
+    @Test
     void tieIsForbidden() {
         assertThrows(
                 IllegalArgumentException.class,

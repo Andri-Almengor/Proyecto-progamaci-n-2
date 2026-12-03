@@ -16,7 +16,7 @@ function setup(searchParams = "?view=cuadro") {
   let mobile = null;
   const viewport = { parentNode: { insertBefore(el) { mobile = el; } } };
   const search = { value: "" };
-  const summaryFields = Object.fromEntries(["goals","average","penalties","scorer","scorerGoals","status","phase"].map(k=>[k,{textContent:""}]));
+  const summaryFields = Object.fromEntries(["goals","average","cards","cardDetails","scorer","scorerGoals","status","phase"].map(k=>[k,{textContent:""}]));
   const summary = {hidden:true,querySelector(q){return summaryFields[q.split('"')[1]];}};
 
   function elem() {
@@ -153,10 +153,16 @@ stats.api.drawBracketSummary(actual);
 assert.equal(stats.summaryFields.goals.textContent,"4");
 assert.equal(stats.summaryFields.average.textContent,"Promedio 4.00 por partido");
 assert.equal(stats.summaryFields.scorer.textContent,"Jugador A (Club A)");
-assert.equal(stats.summaryFields.penalties.textContent,"—");
+assert.equal(stats.summaryFields.cards.textContent,"—");
 assert.equal(stats.summaryFields.phase.textContent,"Campeón: Club A");
+stats.api.drawBracketSummary({...actual,discipline:{yellow:5,red:1,covered:1,expected:2}});
+assert.equal(stats.summaryFields.cards.textContent,"6");
+assert.equal(stats.summaryFields.cardDetails.textContent,"5 amarillas · 1 rojas (parcial)");
+stats.api.drawBracketSummary({...actual,discipline:{yellow:0,red:0,covered:1,expected:1}});
+assert.equal(stats.summaryFields.cards.textContent,"0");
 stats.api.setSpoiler(false);
-stats.api.drawBracketSummary(actual);
+stats.api.drawBracketSummary({...actual,discipline:{yellow:5,red:1,covered:1,expected:2}});
+assert.equal(stats.summaryFields.cards.textContent,"—");
 assert.equal(stats.summaryFields.goals.textContent,"—");
 assert.equal(stats.summaryFields.scorer.textContent,"—");
 stats.api.drawBracketSummary({tournament:null,matches:[]});

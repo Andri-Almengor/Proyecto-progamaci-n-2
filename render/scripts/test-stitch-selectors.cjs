@@ -11,7 +11,7 @@ const js = fs.readFileSync(path.join(root, "web/js/stitch-runtime.js"), "utf8");
 const entry = js.lastIndexOf('  if (document.readyState === "loading")');
 assert.ok(entry > 0, "La inicialización de Stitch cambió; ajustar la prueba");
 const source = js.slice(0, entry) +
-  "  window.__arenaTest = { drawAdmin, updateLiveBracket };\n})();\n";
+  "  window.__arenaTest = { drawAdmin, updateLiveBracket, adminPage, adminMatchSelection, adminMatchStatus, adminNormalize };\n})();\n";
 
 function element() {
   return {
@@ -74,6 +74,30 @@ assert.equal(quickFields[0].disabled, undefined);
 assert.doesNotThrow(() => window.__arenaTest.drawAdmin(payload));
 assert.equal(quickFields[1].disabled, false);
 
+
+const api=window.__arenaTest;
+const clubs=Array.from({length:19},(_,i)=>({id:i+1,name:"Club "+(i+1)}));
+assert.equal(api.adminPage(clubs,1,8).items.length,8);
+assert.equal(api.adminPage(clubs,2,8).items[0].id,9);
+assert.equal(api.adminPage(clubs,99,8).current,3);
+assert.equal(api.adminPage(clubs,3,8).items.length,3);
+assert.equal(api.adminPage([],5,8).start,0);
+assert.equal(api.adminPage([],5,8).current,1);
+assert.equal(api.adminNormalize("Águila Ñ"),"aguila n");
+const simulated=Array.from({length:8},(_,i)=>({id:100+i,round:1,position:i+1,aName:"Club A",bName:"Club B",ready:true,done:false}));
+assert.equal(api.adminMatchSelection(simulated,"1","ready",false).length,8);
+assert.equal(api.adminMatchSelection(simulated,"2","ready",false).length,0);
+assert.equal(api.adminMatchSelection(simulated,"all","ready",true).length,0);
+assert.equal(api.adminMatchStatus({...simulated[0],live:true},true),"live");
+assert.equal(api.adminMatchStatus({...simulated[0],done:true},true),"done");
+api.drawAdmin({...payload,tournament:{id:88,status:"ACTIVO",name:"Copa CI"},matches:simulated});
+assert.equal((sections[2].children[1].innerHTML.match(/data-admin-match-id=/g)||[]).length,4);
+assert.match(sections[2].children[1].innerHTML,/name="action" value="match.result"/);
+assert.match(sections[2].children[1].innerHTML,/name="action" value="match.simulate"/);
+assert.match(sections[2].children[1].innerHTML,/1–4 de 8 partidos/);
+api.drawAdmin({...payload,tournament:{id:88,status:"ACTIVO"},matches:simulated,live:{mode:"LIVE",phase:"PLAYING"}});
+assert.doesNotMatch(sections[2].children[1].innerHTML,/name="action" value="match.result"|name="action" value="match.simulate"/);
+assert.equal(quickFields[1].disabled,true);
 
 // Una transmisión actualiza ambos equipos y el marcador del cuadro público.
 function row() {

@@ -234,13 +234,17 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
         assert.equal(await home.locator(".home-top-scorers article").count(),2);
         assert.equal(await home.locator(".home-path").count(),2);
         assert.equal(await home.locator(".home-final-stat").count(),1);
-        assert.equal(await home.locator(".home-final-compare").count(),6);
+        assert.equal(await home.locator(".home-final-compare").count(),8);
         assert.equal(await home.locator(".home-finalist-winner").count(),1);
-        assert.equal(await home.locator(".home-final-compare .home-stat-track").count(),6);
+        assert.equal(await home.locator(".home-final-compare .home-stat-track").count(),8);
         assert.equal(await home.locator("#arena-home-final .home-score-column .home-score").textContent(),"3 – 1");
         assert.equal(await home.locator("#arena-home-hero.home-editorial-lower,#arena-home-overview.home-editorial-lower").count(),0);
         assert.equal(await home.locator(".home-editorial-lower #arena-home-hero,.home-editorial-lower #arena-home-overview").count(),0);
         assert.equal(await home.locator(".home-discipline-cards strong").allTextContents().then(x=>x.every(v=>v==="No registradas")),true);
+        // Coverage distinguishes zero from a historical report with no disciplinary data.
+        await page.evaluate(x=>window.ArenaHome.render({...x,discipline:{yellow:5,red:1,covered:1,expected:2,explanation:"Cobertura parcial"}}),fixture);
+        assert.deepEqual(await home.locator(".home-discipline-cards strong").allTextContents(),["5","1"]);
+        await page.evaluate(x=>window.ArenaHome.render(x),fixture);
         assert.equal(await home.locator(".home-leader-rank").allTextContents().then(x=>x.every(v=>v==="1")),true);
         assert.equal(await home.locator("#arena-home-overview").getByText("Modalidad mixta",{exact:true}).count(),1);
         assert.equal(await home.locator("#arena-home-final a[href*='id=912'][href*='play=1']").count(),1);
@@ -385,6 +389,61 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
       assert.equal(await page.locator("#arena-create-team-list input:checked").count(),16);
     }
 
+    // Administrative UI fixture, no mutations sent to the database.
+    {
+      const actualAdmin=await data();
+      const clubs=Array.from({length:19},(_,i)=>({id:800+i,name:i===18?"Águila Ñ final":"Club "+String(i+1).padStart(2,"0"),owner:"Representante",phone:"00000000",status:i<16?"APROBADO":"PENDIENTE"}));
+      const games=Array.from({length:8},(_,i)=>({id:1000+i,round:1,position:i+1,aId:clubs[i*2].id,bId:clubs[i*2+1].id,aName:clubs[i*2].name,bName:clubs[i*2+1].name,ready:true,done:false}));
+      const fixture={...actualAdmin,tournament:{id:700,name:"Copa administrativa CI",status:"ACTIVO"},teams:clubs,matches:games,approved:16,finalized:0,live:{phase:"NONE"}};
+      const handler=route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(fixture)});
+      await page.route("**/arena-data",handler);
+      try{
+        await page.setViewportSize({width:1366,height:900});
+        await ready("admin");
+        assert.equal(await page.locator(".admin-kpi").count(),4);
+        assert.equal(await page.locator(".admin-match-row").count(),4);
+        assert.equal(await page.locator('[data-admin-status="ready"][aria-pressed="true"]').count(),1);
+        assert.equal(await page.locator("details.admin-edit[open]").count(),0);
+        await page.locator('[data-admin-expand="1000"]').click();
+        await page.locator('#admin-edit-1000 input[name="scoreA"]').fill("3");
+        await page.locator('#admin-edit-1000 input[name="scoreB"]').fill("1");
+        await page.locator('button[data-admin-match-page="2"]:not(:disabled)').first().click();
+        assert.equal(await page.locator('[data-admin-match-id="1004"]').count(),1);
+        await page.locator('button[data-admin-match-page="1"]:not(:disabled)').first().click();
+        assert.equal(await page.locator('#admin-edit-1000 input[name="scoreA"]').inputValue(),"3");
+        assert.equal(await page.locator('#admin-edit-1000 input[name="scoreB"]').inputValue(),"1");
+        await page.locator('#admin-edit-1000 input[name="scoreB"]').fill("3");
+        await page.locator('#admin-edit-1000 button[type=submit]').click();
+        assert.equal(await page.locator('#admin-edit-1000 .admin-form-error').isVisible(),true);
+        await page.locator('[data-admin-round="2"]').click();
+        assert.equal(await page.locator(".admin-match-row").count(),0);
+        await page.locator('[data-admin-round="all"]').click();
+        assert.equal(await page.locator(".admin-match-row").count(),4);
+        assert.equal(await page.locator('#teams-registry-table [data-team-row]').count(),8);
+        await page.locator('button[data-admin-team-page="3"]:not(:disabled)').first().click();
+        assert.equal(await page.locator('#teams-registry-table [data-team-row]').count(),3);
+        await page.locator('#arena-registry-search').fill("aguila n");
+        assert.equal(await page.locator('#teams-registry-table [data-team-row]').count(),1);
+        assert.match(await page.locator('#teams-registry-table tbody').textContent(),/Águila Ñ final/);
+        await page.locator('#arena-registry-search').fill("");
+        await page.locator('[data-admin-team-status="PENDIENTE"]').click();
+        assert.equal(await page.locator('#teams-registry-table [data-team-row]').count(),3);
+        assert.equal(await page.locator('#arena-registry-status').inputValue(),"PENDIENTE");
+        assert.equal(await page.locator('#arena-quick-add-team input[name="name"]').isDisabled(),true);
+        assert.equal(await page.locator('#arena-new-tournament').isDisabled(),true);
+        for(const theme of ["light","dark"]){
+          await page.locator('[data-arena-theme="'+theme+'"]').click();
+          for(const width of widths){
+            await page.setViewportSize({width,height:width<600?844:900});
+            await geometry("admin-editorial-"+theme,width);
+            assert.ok(await page.locator(".admin-page-button:not(:disabled),.admin-round-tabs button,.admin-btn").evaluateAll(es=>es.filter(e=>e.getClientRects().length).every(e=>e.getBoundingClientRect().height>=43)));
+          }
+        }
+        await page.locator('[data-arena-theme="light"]').click();
+        console.log("OK Administración: filtros, paginación, borradores, validación y 10 combinaciones responsive/tema.");
+      }finally{await page.unroute("**/arena-data",handler);await ready("admin");}
+    }
+
     // PostgreSQL arranca vacío: crear una edición de prueba para revisar replay.
     // En MySQL ya hay una edición finalizada por TournamentFlowTest.
     let payload = await data();
@@ -417,6 +476,15 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
       await page.locator("#btn-jump").click();
       assert.equal(await page.locator("#score-home").textContent(),String(final.scoreA));
       assert.equal(await page.locator("#score-away").textContent(),String(final.scoreB));
+    }
+    const coveredReports=payload.matches.filter(m=>m.done&&m.report?.disciplineRecorded);
+    if(payload.tournament?.status==="FINALIZADO"&&coveredReports.length){
+      const events=coveredReports.flatMap(m=>m.report.events||[]);
+      assert.equal(payload.discipline.yellow,events.filter(e=>e.type==="AMARILLA").length);
+      assert.equal(payload.discipline.red,events.filter(e=>e.type==="ROJA").length);
+      assert.equal(payload.discipline.covered,coveredReports.length);
+      await ready("cuadro");
+      assert.equal(await page.locator('[data-summary="cards"]').textContent(),String(payload.discipline.yellow+payload.discipline.red));
     }
     const match = payload.matches.find(m=>m.done);
     assert.ok(match,"No hay partido de prueba finalizado");
