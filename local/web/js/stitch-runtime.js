@@ -728,261 +728,170 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  /** Presenta controles de administración según el rol de usuario. */
+  // The administration view uses local presentation state only.
+  // All mutations continue through the original POST/CSRF endpoints.
+  const adminUI={edition:null,initialized:false,round:"all",status:"all",matchPage:1,teamPage:1,drafts:new Map(),expanded:new Set()};
+  const adminRoundNames=["","Octavos","Cuartos","Semifinales","Gran final"];
+  const adminIcon=name=>'<span class="material-symbols-outlined" aria-hidden="true">'+name+'</span>';
+  const adminNormalize=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+  function adminPage(items,page,size) {
+    const pages=Math.max(1,Math.ceil(items.length/size));
+    const current=Math.max(1,Math.min(pages,Number(page)||1));
+    return {current,pages,items:items.slice((current-1)*size,current*size),total:items.length,start:items.length?(current-1)*size+1:0,end:Math.min(items.length,current*size)};
+  }
+  function adminPager(p,kind,noun) {
+    const button=(target,label,disabled=false,current=false)=>'<button type="button" class="admin-page-button" data-admin-'+kind+'-page="'+target+'"'+(disabled?' disabled':'')+(current?' aria-current="page"':'')+'>'+esc(label)+'</button>';
+    const nums=[...new Set([1,Math.max(1,p.current-1),p.current,Math.min(p.pages,p.current+1),p.pages])].sort((a,b)=>a-b);
+    return '<nav class="admin-pagination" aria-label="Paginación de '+noun+'"><span role="status">'+p.start+'–'+p.end+' de '+p.total+' '+noun+'</span>'+(p.pages>1?'<div>'+button(p.current-1,"Anterior",p.current===1)+nums.map((n,i)=>(i&&n-nums[i-1]>1?'<span aria-hidden="true">…</span>':'')+button(n,String(n),false,n===p.current)).join("")+button(p.current+1,"Siguiente",p.current===p.pages)+'</div>':'')+'</nav>';
+  }
+  function adminMatchStatus(m,running) {
+    return m.done?"done":m.live?"live":m.ready?(running?"scheduled":"ready"):"waiting";
+  }
+  function adminMatchSelection(matches,round,status,running) {
+    return matches.filter(m=>(round==="all"||String(m.round)===round)&&(status==="all"||adminMatchStatus(m,running)===status)).sort((a,b)=>a.round-b.round||a.position-b.position);
+  }
+  function adminCrest(name,shield) {
+    const url=typeof shield==="string"&&/^https?:\/\//i.test(shield)?shield:"";
+    return '<span class="arena-mini-crest admin-crest" aria-hidden="true"><span>'+esc(short(name))+'</span>'+(url?'<img src="'+esc(url)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"/>':'')+'</span>';
+  }
+  function adminRememberDrafts(content) {
+    $$("form[data-admin-edit]",content).forEach(f=>{
+      const key=f.dataset.adminEdit;
+      adminUI.drafts.set(key,[f.elements.scoreA.value,f.elements.scoreB.value]);
+      const detail=f.closest("details");
+      if(detail?.open)adminUI.expanded.add(key);else adminUI.expanded.delete(key);
+    });
+  }
   function drawAdmin(d) {
-    const sections = $$("main section").filter((element) => element.id !== "arena-live-panel");
-    const panel = sections[0],
-      batch = sections[1],
-      management = sections[2],
-      registry = sections[3];
-    const active = d.tournament?.status === "ACTIVO";
-    const runningLive = d.live?.mode === "LIVE" &&
-      (d.live.phase === "PLAYING" || d.live.phase === "BREAK");
-    const adminWalker = document.createTreeWalker(
-        $("main"),
-        NodeFilter.SHOW_TEXT,
-      ),
-      adminText = [];
-    while (adminWalker.nextNode()) adminText.push(adminWalker.currentNode);
-    adminText.forEach((n) => {
-      n.textContent = n.textContent
-        .replace(
-          /COPA PREMIER 2026/g,
-          d.tournament?.name || "Sin torneo activo",
-        )
-        .replace(/Hash: 88F4-CP25-LIVE/g, "DATOS PERSISTIDOS EN EL SERVIDOR")
-        .replace(
-          /Cuadro Bloqueado \(16\/16 Seeds\)/g,
-          d.tournament ? "Cuadro generado (16 equipos)" : "Sin cuadro generado",
-        );
-    });
-    const badges = panel ? $$(":scope > div", panel) : [];
-    const summaries = [
-      [
-        "Inscripción Oficial",
-        String(d.approved),
-        "Clubes habilitados",
-      ],
-      [
-        "Partidos Disputados",
-        `${d.finalized} / 15`,
-        `${Math.round((d.finalized / 15) * 100)}% del cuadro`,
-      ],
-      [
-        "Partidos Pendientes",
-        `${d.tournament ? 15 - d.finalized : 0}`,
-        d.tournament ? "Encuentros restantes" : "Esperando primer torneo",
-      ],
-      [
-        "Estado del Torneo",
-        d.tournament?.status || "SIN TORNEO",
-        d.tournament?.name || "Crea tu primer torneo",
-      ],
+    const sections=$$("main section").filter(el=>el.id!=="arena-live-panel");
+    const panel=sections[0], batch=sections[1], management=sections[2], registry=sections[3];
+    const teams=Array.isArray(d.teams)?d.teams:[], matches=Array.isArray(d.matches)?d.matches:[];
+    const active=d.tournament?.status==="ACTIVO";
+    const runningLive=d.live?.mode==="LIVE"&&["PLAYING","BREAK"].includes(d.live.phase);
+    const edition=d.tournament?.id??null;
+    const finalized=matches.filter(m=>m.done).length;
+    const approved=teams.length?teams.filter(t=>t.status==="APROBADO").length:Number(d.approved||0);
+    const total=matches.length, pending=active?total-finalized:0;
+    const content=management?$("#admin-match-content",management)||management.children[1]:null;
+    if(content)adminRememberDrafts(content);
+    if(!adminUI.initialized||adminUI.edition!==edition){
+      adminUI.initialized=true;adminUI.edition=edition;adminUI.round="all";adminUI.matchPage=1;
+      adminUI.status=active&&!runningLive&&matches.some(m=>m.ready&&!m.done)?"ready":"all";
+      adminUI.drafts.clear();adminUI.expanded.clear();
+    }
+    for(const m of matches)if(m.done||runningLive){adminUI.drafts.delete(String(m.id));adminUI.expanded.delete(String(m.id));}
+    if(runningLive&&adminUI.status==="ready"){adminUI.status="all";adminUI.matchPage=1;}
+    const editionLabel=$("#admin-edition");
+    if(editionLabel)editionLabel.textContent=d.tournament?.name||"Prepará tu próxima competición.";
+    const tournamentStatus=$("#admin-tournament-status");
+    if(tournamentStatus)tournamentStatus.textContent=runningLive?"Transmisión en vivo":active?"Torneo activo":d.tournament?"Torneo finalizado":"Sin torneo";
+    const summaries=[
+      ["Inscripción Oficial",String(approved),"Clubes habilitados","verified"],
+      ["Partidos disputados",total?finalized+" / "+total:"—",total?Math.round(finalized/total*100)+"% del cuadro":"Sin cuadro generado","scoreboard"],
+      ["Partidos pendientes",String(pending),active?matches.filter(m=>m.ready&&!m.done).length+" listos para jugar":"Sin encuentros pendientes","pending_actions"],
+      ["Estado del torneo",runningLive?"En vivo":active?"Activo":d.tournament?"Finalizado":"Sin torneo",d.tournament?.name||"Crea tu próximo torneo","emoji_events"]
     ];
-    badges.slice(0, 4).forEach((card, i) => {
-      card.innerHTML = `<div class="flex justify-between items-start"><span class="font-label-md text-label-md uppercase text-on-surface-variant">${summaries[i][0]}</span><span class="material-symbols-outlined text-secondary">${["verified", "scoreboard", "pending_actions", "bolt"][i]}</span></div><strong class="font-headline-lg text-headline-lg text-primary mt-3">${esc(summaries[i][1])}</strong><span class="font-body-sm text-body-sm text-on-surface-variant mt-2">${esc(summaries[i][2])}</span>`;
+    const badges=panel?$$(":scope > div",panel):[];
+    badges.slice(0,4).forEach((card,i)=>{
+      const [label,value,hint,symbol]=summaries[i];
+      card.className="admin-kpi";
+      card.innerHTML='<div><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(hint)+'</small></div><span class="admin-kpi-icon">'+adminIcon(symbol)+'</span>';
     });
-    // Habilitamos «Nuevo torneo» solamente cuando no existe uno activo.
-    const btn = $("#arena-new-tournament");
-    if (btn) {
-      btn.disabled = active;
-      btn.classList.toggle("opacity-50", active);
-      btn.classList.toggle("cursor-not-allowed", active);
-      if (!active)
-        btn.addEventListener("click", () => (location.href = go("crear")));
-    }
-    if (batch) {
-      const b = $("#open-batch-sim-modal");
-      if (b) b.disabled = !active || runningLive;
-      // Alternativa a la simulación completa para un torneo ya creado.
-      let liveControls = $("#arena-admin-live-controls");
-      if (!liveControls) {
-        liveControls = document.createElement("div");
-        liveControls.id = "arena-admin-live-controls";
-        liveControls.className = "arena-admin-live-options";
-        batch.appendChild(liveControls);
-      }
-      liveControls.innerHTML = runningLive
-        ? '<strong>● TRANSMISIÓN EN VIVO ACTIVA</strong><p>Cada partido dura 60 segundos y existe una pausa de 20 segundos. Inicio y Cuadro se sincronizan para todos los visitantes. Los resultados manuales están bloqueados durante la secuencia.</p>'
-        : active && d.live?.mode !== "LIVE"
-          ? '<strong>SIMULACIÓN PARTIDO POR PARTIDO</strong><p>Transmitir cada encuentro en vivo a todos los visitantes, con goles y estadísticas minuto a minuto.</p><button type="button" class="arena-action" id="arena-start-live">▶ Iniciar transmisión en vivo (60 s / partido)</button>'
-          : '<p>Creá un torneo activo para iniciar la transmisión secuencial.</p>';
-      $("#arena-start-live")?.addEventListener("click", () => {
-        if (confirm("Se iniciarán los encuentros en vivo, uno cada 60 segundos con pausas de 20 segundos. ¿Continuar?")) {
-          submit("tournament.simulateLive", {}, d.csrf);
-        }
-      });
-      b?.addEventListener("click", () =>
-        $("#batch-sim-modal")?.classList.remove("hidden"),
-      );
-      const modal = $("#batch-sim-modal");
-      if (modal) {
-        $("#close-batch-sim-modal")?.addEventListener("click", () =>
-          modal.classList.add("hidden"),
-        );
-        modal.addEventListener("click", (ev) => {
-          if (ev.target === modal) modal.classList.add("hidden");
-        });
-        const buttonConfirm = $("#confirm-batch-sim");
-        if (buttonConfirm) {
-          buttonConfirm.addEventListener("click", () => {
-            if (
-              !window.confirm(
-                "¿Confirmás que querés simular definitivamente todos los encuentros pendientes?",
-              )
-            )
-              return;
-            submit("tournament.simulateAll", {}, d.csrf);
-          });
-        }
+    const btn=$("#arena-new-tournament");
+    if(btn){btn.disabled=active;btn.onclick=()=>{if(!active)location.href=go("crear");};}
+    if(batch){
+      const b=$("#open-batch-sim-modal");
+      if(b){b.disabled=!active||runningLive;b.onclick=()=>{if(!b.disabled){$("#batch-sim-modal")?.classList.remove("hidden");$("#close-batch-sim-modal")?.focus();}};}
+      let liveControls=$("#arena-admin-live-controls");
+      if(!liveControls){liveControls=document.createElement("div");liveControls.id="arena-admin-live-controls";liveControls.className="arena-admin-live-options";batch.appendChild(liveControls);}
+      liveControls.innerHTML=adminIcon("play_circle")+'<h3>Simulación en vivo</h3><p>'+(runningLive?"Transmisión activa. Los marcadores manuales están bloqueados.":"60 segundos por encuentro y 20 segundos de descanso.")+'</p>'+(runningLive?'<span class="admin-live-label">● En transmisión</span>':'<button type="button" class="arena-action" id="arena-start-live"'+(!active?' disabled':'')+'>Iniciar transmisión</button>');
+      const start=$("#arena-start-live");
+      if(start)start.onclick=()=>{if(active&&!runningLive&&confirm("¿Iniciar los encuentros en vivo, con 60 segundos por partido y pausas de 20 segundos?"))submit("tournament.simulateLive",{},d.csrf);};
+      const modal=$("#batch-sim-modal"),count=$("#admin-batch-pending");
+      if(count)count.textContent=pending+" partidos pendientes";
+      if(modal){
+        const close=()=>{modal.classList.add("hidden");b?.focus();};
+        const cancel=$("#close-batch-sim-modal"),confirmButton=$("#confirm-batch-sim");
+        if(cancel)cancel.onclick=close;
+        modal.onclick=ev=>{if(ev.target===modal)close();};
+        modal.onkeydown=ev=>{if(ev.key==="Escape")close();};
+        if(confirmButton){confirmButton.disabled=!active||runningLive;confirmButton.onclick=()=>{if(!confirmButton.disabled&&confirm("¿Confirmás que querés simular definitivamente todos los encuentros pendientes?"))submit("tournament.simulateAll",{},d.csrf);};}
+        if(!active||runningLive)modal.classList.add("hidden");
       }
     }
-    if (management) {
-      // La estructura y los encabezados exportados de Stitch se preservan;
-      // solo reemplazamos el listado de partidas de ejemplo por formularios reales.
-      const content = management.children[1];
-      if (content) {
-        if (!d.tournament) {
-          content.innerHTML = note(
-            "Seleccioná 16 equipos aprobados al crear un torneo para gestionar los encuentros.",
-            "AÚN NO HAY TORNEO ACTIVO",
-          );
-        } else {
-          content.innerHTML = [1, 2, 3, 4]
-            .map((round) => {
-              const matches = d.matches.filter((m) => m.round === round);
-              const cards = matches
-                .map((m) => {
-                  const stage = [
-                    "",
-                    "OCTAVOS",
-                    "CUARTOS",
-                    "SEMIFINAL",
-                    "GRAN FINAL",
-                  ][round];
-                  return `<div class="bg-surface rounded p-space-md shadow-sm flex flex-col justify-between gap-space-md arena-admin-match" data-admin-round="${round}">
-            <div class="flex justify-between items-center"><span class="font-label-sm text-label-sm uppercase tracking-widest text-on-surface-variant">LLAVE ${stage}-${m.position}</span><span class="font-label-sm text-label-sm bg-surface-container-high px-2 py-1">${m.done ? "FINALIZADO" : m.ready ? "LISTO" : "PENDIENTE"}</span></div>
-            <div class="arena-admin-score"><div>${esc(m.aName || "Por definir")}</div><strong>${m.scoreA ?? "—"} : ${m.scoreB ?? "—"}</strong><div>${esc(m.bName || "Por definir")}</div></div>
-            ${
-              m.done
-                ? `<a class="arena-action-secondary" href="${go("partido", `&id=${m.id}`)}"><span class="material-symbols-outlined text-sm">receipt_long</span> Ver ficha técnica</a>`
-                : m.ready && !runningLive
-                  ? `<form method="post" action="${base}/app" class="arena-admin-result"><input type="hidden" name="csrf" value="${esc(d.csrf)}"><input type="hidden" name="action" value="match.result"><input type="hidden" name="matchId" value="${m.id}"><div><label>Goles local <input type="number" min="0" max="999" name="scoreA" value="0" required></label><label>Goles visitante <input type="number" min="0" max="999" name="scoreB" value="0" required></label></div><button type="submit" class="arena-action-secondary">✓ Confirmar resultado y avanzar</button></form>
-              <form method="post" action="${base}/app" class="arena-admin-result" data-sim-form><input type="hidden" name="csrf" value="${esc(d.csrf)}"><input type="hidden" name="action" value="match.simulate"><input type="hidden" name="matchId" value="${m.id}"><button class="arena-action" type="submit">⚡ Simular este partido</button></form>`
-                  : `<p class="text-on-surface-variant text-sm">${runningLive && m.ready ? "Partido gestionado por la transmisión en vivo." : "Esperando clasificados de la ronda anterior."}</p>`
-            }
-            </div>`;
-                })
-                .join("");
-              return `<div class="arena-admin-group" data-round-group="${round}"><div class="arena-admin-group-title"><strong>${["", "Ronda 1: Octavos de final", "Ronda 2: Cuartos de final", "Ronda 3: Semifinales", "Ronda 4: Gran final"][round]}</strong><small>${matches.filter((m) => m.done).length}/${matches.length} disputados</small></div><div class="grid grid-cols-1 lg:grid-cols-2 gap-space-md">${cards}</div></div>`;
-            })
-            .join("");
-          $$("[data-sim-form]", content).forEach((f) =>
-            f.addEventListener("submit", (e) => {
-              if (
-                !confirm("Este resultado simulado será definitivo. ¿Continuar?")
-              )
-                e.preventDefault();
-            }),
-          );
-          $$(".arena-admin-result", content)
-            .filter((f) => !f.matches("[data-sim-form]"))
-            .forEach((f) =>
-              f.addEventListener("submit", (e) => {
-                const a = Number(f.elements.scoreA.value),
-                  b = Number(f.elements.scoreB.value);
-                if (
-                  !Number.isInteger(a) ||
-                  !Number.isInteger(b) ||
-                  a === b ||
-                  a < 0 ||
-                  b < 0 ||
-                  a > 999 ||
-                  b > 999
-                ) {
-                  alert("No se permiten empates ni marcadores inválidos.");
-                  e.preventDefault();
-                } else if (
-                  !confirm(
-                    "El marcador será definitivo y el ganador avanzará automáticamente. ¿Confirmás?",
-                  )
-                )
-                  e.preventDefault();
-              }),
-            );
+    if(content){
+      const labels={done:"Finalizado",live:"En vivo",ready:"Listo para jugar",waiting:"Por definir",scheduled:"Programado"};
+      const roundOptions=[["all","Todas las rondas"],...adminRoundNames.slice(1).map((name,i)=>[String(i+1),name])];
+      const statusOptions=[["all","Todos"],["ready","Listos"],["done","Finalizados"],["waiting","Por definir"],...(runningLive?[["live","En vivo"],["scheduled","Programados"]]:[])];
+      function renderMatches(){
+        if(!d.tournament){content.innerHTML=note("Seleccioná 16 equipos aprobados al crear un torneo para gestionar los encuentros.","AÚN NO HAY TORNEO ACTIVO");return;}
+        const filtered=adminMatchSelection(matches,adminUI.round,adminUI.status,runningLive);
+        const p=adminPage(filtered,adminUI.matchPage,4);adminUI.matchPage=p.current;
+        const filter=(kind,value,label,count,selected)=>'<button type="button" data-admin-'+kind+'="'+value+'" aria-pressed="'+(selected===value)+'">'+esc(label)+' <small>'+count+'</small></button>';
+        const token='<input type="hidden" name="csrf" value="'+esc(d.csrf)+'">';
+        const rows=p.items.map(m=>{
+          const id=String(m.id),status=adminMatchStatus(m,runningLive);
+          const team=(name,shield)=>'<div class="admin-match-team">'+adminCrest(name,shield)+'<strong>'+esc(name||"Por definir")+'</strong></div>';
+          const score=m.done||m.live?esc(m.scoreA??"—")+" : "+esc(m.scoreB??"—"):"VS";
+          const vals=adminUI.drafts.get(id)||["0","0"];
+          const editable=active&&status==="ready";
+          const actions=m.done?'<a class="admin-btn admin-btn-outline" href="'+go("partido","&id="+encodeURIComponent(id))+'">'+adminIcon("receipt_long")+' Ficha técnica</a>':editable?
+            '<form method="post" action="'+base+'/app" data-sim-form>'+token+'<input type="hidden" name="action" value="match.simulate"><input type="hidden" name="matchId" value="'+esc(id)+'"><button type="submit" class="admin-btn admin-btn-primary">'+adminIcon("bolt")+' Simular</button></form><button type="button" class="admin-btn admin-btn-outline" data-admin-expand="'+esc(id)+'" aria-expanded="'+adminUI.expanded.has(id)+'" aria-controls="admin-edit-'+esc(id)+'">'+adminIcon("edit")+' Marcador</button>':
+            '<span class="admin-row-hint">'+(status==="live"?"Seguí el encuentro en el marcador en vivo.":status==="scheduled"?"Gestionado por la transmisión.":"Esperando clasificados.")+'</span>';
+          return '<article class="arena-admin-match admin-match-row" data-admin-match-id="'+esc(id)+'" data-admin-status="'+status+'"><div class="admin-match-meta"><span>'+esc(adminRoundNames[m.round]||"Ronda")+' · Llave '+esc(m.position)+'</span><span class="admin-status" data-tone="'+status+'">'+esc(labels[status])+'</span></div><div class="admin-match-line">'+team(m.aName,m.aShield)+'<b class="admin-match-score">'+score+'</b>'+team(m.bName,m.bShield)+'<div class="admin-match-actions">'+actions+'</div></div>'+
+            (editable?'<details class="admin-edit" id="admin-edit-'+esc(id)+'"'+(adminUI.expanded.has(id)?' open':'')+'><summary class="admin-edit-summary">Registrar marcador</summary><form method="post" action="'+base+'/app" class="arena-admin-result" data-admin-edit="'+esc(id)+'">'+token+'<input type="hidden" name="action" value="match.result"><input type="hidden" name="matchId" value="'+esc(id)+'"><div><label>'+esc(m.aName||"Local")+'<input type="number" inputmode="numeric" min="0" max="999" name="scoreA" value="'+esc(vals[0])+'" required></label><label>'+esc(m.bName||"Visitante")+'<input type="number" inputmode="numeric" min="0" max="999" name="scoreB" value="'+esc(vals[1])+'" required></label></div><button class="admin-btn admin-btn-primary" type="submit">'+adminIcon("task_alt")+' Confirmar y avanzar</button><p class="admin-form-error" role="alert" hidden></p></form></details>':'')+'</article>';
+        }).join("");
+        content.innerHTML='<div class="admin-round-tabs" role="group" aria-label="Ronda del encuentro">'+roundOptions.map(([v,label])=>filter("round",v,label,matches.filter(m=>v==="all"||String(m.round)===v).length,adminUI.round)).join("")+'</div><div class="admin-status-tabs" role="group" aria-label="Estado del encuentro">'+statusOptions.map(([v,label])=>filter("status",v,label,adminMatchSelection(matches,adminUI.round,v,runningLive).length,adminUI.status)).join("")+'</div><div class="admin-match-list">'+(rows||'<p class="admin-no-results">No hay encuentros con estos filtros. Elegí otra ronda o estado.</p>')+'</div>'+adminPager(p,"match","partidos");
+        window.ArenaIcons?.refresh?.();
+      }
+      content.onclick=ev=>{
+        const button=ev.target?.closest?.("button[data-admin-round],button[data-admin-status],button[data-admin-match-page],button[data-admin-expand]");
+        if(!button||button.disabled)return;
+        if(button.dataset.adminExpand!=null){
+          const detail=$("#admin-edit-"+button.dataset.adminExpand,content);
+          if(detail){detail.open=!detail.open;button.setAttribute("aria-expanded",String(detail.open));if(detail.open)detail.querySelector('input[name="scoreA"]')?.focus();}
+          return;
         }
-      }
-      $$(".stage-btn", management).forEach((b) =>
-        b.addEventListener("click", () => {
-          const text = b.textContent.toLowerCase();
-          let r = text.includes("octavos")
-            ? 1
-            : text.includes("cuartos")
-              ? 2
-              : text.includes("semi")
-                ? 3
-                : text.includes("final")
-                  ? 4
-                  : 0;
-          $$("[data-round-group]", management).forEach(
-            (group) =>
-              (group.hidden = !!r && Number(group.dataset.roundGroup) !== r),
-          );
-          $$(".stage-btn", management).forEach((x) =>
-            x.classList.toggle("arena-filter-active", x === b),
-          );
-        }),
-      );
-    }
-    if (registry) {
-      const quickAdd = $("#arena-quick-add-team", registry);
-      const quickForm = quickAdd ? $("form", quickAdd) : null;
-      if (quickForm) {
-        quickForm.querySelectorAll("input, button").forEach((element) => {
-          if (element.type !== "hidden") element.disabled = active;
-        });
-        quickForm.setAttribute("aria-disabled", String(active));
-      }
-      if (typeof location !== "undefined" && location.hash === "#arena-quick-add-team" && quickAdd && !active) {
-        quickAdd.open = true;
-        window.requestAnimationFrame?.(() => quickAdd.scrollIntoView({
-          behavior: "smooth", block: "start",
-        }));
-      }
-      const table = $("#teams-registry-table");
-      const tbody = $("tbody", table);
-      const registrySearch = $("#arena-registry-search", registry);
-      const registryStatus = $("#arena-registry-status", registry);
-      const normalizeClub = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-      const filterRegistry = () => {
-        if (!tbody) return;
-        const query = normalizeClub(registrySearch?.value);
-        const status = registryStatus?.value || "";
-        $$("[data-team-row]", tbody).forEach((row) => {
-          row.hidden = !!((status && row.dataset.teamRow !== status) ||
-            (query && !normalizeClub(row.dataset.teamName).includes(query)));
-        });
+        adminRememberDrafts(content);
+        let selector;
+        if(button.dataset.adminRound!=null){adminUI.round=button.dataset.adminRound;adminUI.matchPage=1;selector='[data-admin-round="'+adminUI.round+'"]';}
+        else if(button.dataset.adminStatus!=null){adminUI.status=button.dataset.adminStatus;adminUI.matchPage=1;selector='[data-admin-status="'+adminUI.status+'"]';}
+        else{adminUI.matchPage=Number(button.dataset.adminMatchPage);selector='button[data-admin-match-page="'+adminUI.matchPage+'"]';}
+        renderMatches();$(selector,content)?.focus({preventScroll:true});
       };
-      if (registrySearch) registrySearch.oninput = filterRegistry;
-      if (registryStatus) registryStatus.onchange = filterRegistry;
-
-      if (tbody) {
-        tbody.innerHTML = d.teams.length
-          ? d.teams
-              .map(
-                (
-                  team,
-                ) => `<tr class="hover:bg-surface-container-low transition-colors" data-team-row="${esc(team.status)}" data-team-name="${esc(team.name)}">
-      <td class="p-space-md"><div class="flex items-center gap-space-sm"><div class="arena-mini-crest">${esc(short(team.name))}</div><div class="font-title-sm text-title-sm">${esc(team.name)}</div></div></td>
-      <td class="p-space-md text-on-surface-variant" data-label="Responsable">${esc(team.owner)}</td>
-      <td class="p-space-md" data-label="Teléfono">${esc(team.phone)}</td>
-      <td class="p-space-md" data-label="Estado"><span class="status-badge font-label-sm text-label-sm uppercase bg-surface-container-high px-2 py-1">${esc(team.status)}</span></td>
-      <td class="p-space-md text-right" data-label="Acciones">${active ? '<span class="text-on-surface-variant">Torneo en curso</span>' : `<form action="${base}/app" method="post" class="arena-status-actions"><input type="hidden" name="csrf" value="${esc(d.csrf)}"><input type="hidden" name="teamId" value="${team.id}">${team.status !== "APROBADO" ? '<button type="submit" name="action" value="team.approve">Aprobar</button>' : '<button type="submit" name="action" value="team.reject">Retirar aprobación</button>'}${team.status === "PENDIENTE" ? '<button type="submit" name="action" value="team.reject">Rechazar</button>' : ""}</form>`}</td></tr>`,
-              )
-              .join("")
-          : `<tr><td colspan="5">${note("No hay equipos inscritos en esta edición.", "SIN EQUIPOS REGISTRADOS")}</td></tr>`;
-        filterRegistry();
+      content.onsubmit=ev=>{
+        const f=ev.target;
+        if(f.matches("[data-sim-form]")){
+          if(!active||runningLive||!confirm("Este resultado simulado será definitivo. ¿Continuar?"))ev.preventDefault();
+        }else if(f.matches("[data-admin-edit]")){
+          const av=f.elements.scoreA.value,bv=f.elements.scoreB.value,a=Number(av),b=Number(bv),error=$(".admin-form-error",f);
+          if(!active||runningLive||av===""||bv===""||!Number.isInteger(a)||!Number.isInteger(b)||a===b||a<0||b<0||a>999||b>999){
+            ev.preventDefault();if(error){error.hidden=false;error.textContent="Ingresá marcadores válidos y distintos; no se permiten empates.";}
+          }else if(!confirm("El marcador será definitivo y el ganador avanzará automáticamente. ¿Confirmás?"))ev.preventDefault();
+        }
+      };
+      renderMatches();
+    }
+    if(registry){
+      const quickAdd=$("#arena-quick-add-team",registry),quickForm=quickAdd?$("form",quickAdd):null;
+      if(quickForm){quickForm.querySelectorAll("input, button").forEach(el=>{if(el.type!=="hidden")el.disabled=active;});quickForm.setAttribute("aria-disabled",String(active));}
+      if(typeof location!=="undefined"&&location.hash==="#arena-quick-add-team"&&quickAdd&&!active&&!quickAdd.open){quickAdd.open=true;window.requestAnimationFrame?.(()=>quickAdd.scrollIntoView({behavior:"smooth",block:"start"}));}
+      const table=$("#teams-registry-table"),tbody=$("tbody",table),search=$("#arena-registry-search",registry),status=$("#arena-registry-status",registry),pager=$("#admin-registry-pager"),counts=$("#admin-registry-counts");
+      if(counts)counts.innerHTML=[["","Todos",teams.length],["APROBADO","Aprobados",approved],["PENDIENTE","Pendientes",teams.filter(t=>t.status==="PENDIENTE").length],["RECHAZADO","Rechazados",teams.filter(t=>t.status==="RECHAZADO").length]].map(([v,label,count])=>'<button type="button" data-admin-team-status="'+v+'" aria-pressed="'+((status?.value||"")===v)+'"><strong>'+count+'</strong><span>'+label+'</span></button>').join("");
+      function renderRegistry(){
+        if(!tbody)return;
+        const query=adminNormalize(search?.value),filter=status?.value||"";
+        const filtered=teams.filter(t=>(!filter||t.status===filter)&&(!query||adminNormalize(t.name).includes(query)));
+        const p=adminPage(filtered,adminUI.teamPage,8);adminUI.teamPage=p.current;
+        tbody.innerHTML=p.items.map(team=>'<tr data-team-row="'+esc(team.status)+'" data-team-name="'+esc(team.name)+'"><td><div class="admin-team-cell">'+adminCrest(team.name,team.shield)+'<strong>'+esc(team.name)+'</strong></div></td><td data-label="Responsable">'+esc(team.owner||"—")+'</td><td data-label="Teléfono">'+esc(team.phone||"—")+'</td><td data-label="Estado"><span class="admin-status" data-tone="'+esc(team.status)+'">'+esc(team.status)+'</span></td><td data-label="Acciones">'+(active?'<span class="admin-row-hint">Torneo en curso</span>':'<form action="'+base+'/app" method="post" class="arena-status-actions"><input type="hidden" name="csrf" value="'+esc(d.csrf)+'"><input type="hidden" name="teamId" value="'+esc(team.id)+'">'+(team.status!=="APROBADO"?'<button type="submit" name="action" value="team.approve">Aprobar</button>':'<button type="submit" name="action" value="team.reject">Retirar aprobación</button>')+(team.status==="PENDIENTE"?'<button type="submit" name="action" value="team.reject">Rechazar</button>':'')+'</form>')+'</td></tr>').join("")||'<tr><td colspan="5" class="admin-no-results">'+(teams.length?"No hay clubes con estos filtros.":"SIN EQUIPOS REGISTRADOS")+'</td></tr>';
+        if(pager)pager.innerHTML=adminPager(p,"team","equipos");
+        if(counts)$$("button",counts).forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.adminTeamStatus===filter)));
       }
+      if(search)search.oninput=()=>{adminUI.teamPage=1;renderRegistry();};
+      if(status)status.onchange=()=>{adminUI.teamPage=1;renderRegistry();};
+      if(counts)counts.onclick=ev=>{const b=ev.target?.closest?.("[data-admin-team-status]");if(b&&status){status.value=b.dataset.adminTeamStatus;adminUI.teamPage=1;renderRegistry();}};
+      if(pager)pager.onclick=ev=>{const b=ev.target?.closest?.("[data-admin-team-page]");if(b&&!b.disabled){adminUI.teamPage=Number(b.dataset.adminTeamPage);renderRegistry();$('button[aria-current="page"]',pager)?.focus({preventScroll:true});}};
+      renderRegistry();
     }
   }
   /** Envía operaciones al servlet usando POST y el token CSRF. */
@@ -1734,7 +1643,9 @@
         if (page === "admin" &&
             (d.finalized !== old?.finalized ||
              d.live?.mode !== old?.live?.mode ||
-             (d.live?.phase === "FINISHED") !== (old?.live?.phase === "FINISHED"))) {
+             d.live?.phase !== old?.live?.phase ||
+             d.live?.matchId !== old?.live?.matchId ||
+             d.tournament?.id !== old?.tournament?.id)) {
           // Actualizar controles al empezar o terminar la transmisión y
           // cuando avanza cada clasificado, sin borrar formularios cada segundo.
           drawAdmin(d);
