@@ -63,22 +63,40 @@
       '<div class="home-overview-details">'+label("La competición",finished?"Balance del campeonato":"Progreso por ronda")+'<div class="home-rounds">'+s.rounds.map(r=>'<div><span>'+round(r.round)+'</span><strong>'+r.completed+' / '+r.total+'</strong><progress aria-label="'+round(r.round)+'" max="'+Math.max(1,r.total)+'" value="'+r.completed+'"></progress>'+(r.goals!=null?'<small>'+n(r.goals)+' goles</small>':'')+'</div>').join("")+'</div>'+
       (finished?'<div class="home-metrics home-mode-metrics">'+metric("Modo de creación",modes[s.creationMode])+metric("Modalidad de resultados",modes[s.completionMode])+'</div>':"")+'</div>';
   }
+  // Presentation helpers for the editorial sections below the tournament overview.
+  const statPercent=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=100?v:null;
+  function bar(v) {
+    const p=statPercent(v);
+    return '<span class="home-mini-track" aria-hidden="true"><i style="width:'+(p===null?0:p)+'%"></i></span>';
+  }
+  function matchAction(href,text,symbol,secondary=false) {
+    return '<a class="home-button home-action-icon'+(secondary?' home-button-secondary':'')+'" href="'+e(href)+'">'+icon(symbol)+'<span>'+e(text)+'</span></a>';
+  }
+  function compareStat(name,a,b,percent=false) {
+    const valid=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&(!percent||v<=100);
+    const total=valid(a)&&valid(b)?a+b:0;
+    return '<div class="home-stat-row home-final-compare"><div><b>'+e(valid(a)?(percent?percentage(a):n(a)):"—")+'</b><span>'+e(name)+'</span><b>'+e(valid(b)?(percent?percentage(b):n(b)):"—")+'</b></div><div class="home-stat-track" aria-hidden="true"><span style="width:'+(total?100*a/total:0)+'%"></span><span style="width:'+(total?100*b/total:0)+'%"></span></div></div>';
+  }
   function reportSummary(s) {
     if(!s.finalized)return "";
     const stats=s.summary;
     return label("Estadísticas consolidadas","Balance de los encuentros",stats.reports+' de '+stats.expected+' encuentros con informe. Datos simulados'+(stats.reconstructed?' · '+stats.reconstructed+' reconstruidos históricamente':'')+'. Las cifras entre paréntesis indican cobertura parcial.')+'<div class="home-metrics">'+
-      [["Pases","passes"],["Tiros","shots"],["Tiros al arco","on"],["Ataques peligrosos","dangerous"],["Córners","corners"],["Faltas","fouls"]].map(([name,key])=>metric(name,covered(stats[key],stats.coverage[key],stats.expected))).join("")+metric("Precisión de tiro",covered(stats.accuracy,stats.accuracyCovered,stats.expected,percentage),"Tiros al arco / tiros")+'</div>';
+      [["Pases","passes","sync"],["Tiros","shots","sports_soccer"],["Tiros al arco","on","center_focus_strong"],["Ataques peligrosos","dangerous","bolt"],["Córners","corners","stadium"],["Faltas","fouls","warning"],["Precisión de tiro","accuracy","query_stats"]].map(([name,key,symbol])=>'<article class="home-metric home-detail-metric"><div class="home-detail-icon">'+icon(symbol)+'</div><span>'+e(name)+'</span><strong>'+e(key==="accuracy"?covered(stats.accuracy,stats.accuracyCovered,stats.expected,percentage):covered(stats[key],stats.coverage[key],stats.expected))+'</strong><small>'+e(key==="accuracy"?"Tiros al arco / tiros":(stats.coverage[key]||0)+" / "+stats.expected+" informes")+'</small></article>').join("")+'</div>';
   }
-  function card(m,s,showcase=false) {
+  function card(m,s,showcase=false,editorial=true) {
     const live=s.liveMatch?.match.id===m.id, status=m.done?"Finalizado":live?"En vivo":m.aId!=null&&m.bId!=null?"Pendiente":"Por definir";
     const score=m.done?n(m.scoreA)+" – "+n(m.scoreB):live?n(s.liveMatch.scoreA)+" – "+n(s.liveMatch.scoreB):"VS";
     const winner=m.done&&m.winnerId!=null?(String(m.winnerId)===String(m.aId)?m.aName:String(m.winnerId)===String(m.bId)?m.bName:""):"";
     const finalist=(id,name,shield,side)=>{
       const entry=s.rankings.find(x=>String(x.team.id)===String(id));
-      const values=entry?.stats;
-      return '<div class="home-finalist"><div class="home-finalist-meta"><span>'+e(side)+'</span><span>'+e(entry?entry.wins+" victorias":"")+'</span></div>'+team(name,shield)+'<div class="home-finalist-metrics"><span>Posesión media <b>'+e(values?covered(values.possession,values.possessionCovered,values.expected,percentage):"—")+'</b></span><span>Precisión de tiro <b>'+e(values?covered(values.accuracy,values.accuracyCovered,values.expected,percentage):"—")+'</b></span></div></div>';
+      const values=entry?.stats,won=m.done&&m.winnerId!=null&&String(m.winnerId)===String(id);
+      return '<div class="home-finalist'+(won?' home-finalist-winner':'')+'"><div class="home-finalist-meta"><span>'+e(won?"Ganador de la final":side)+'</span><span>'+e(entry?entry.wins+" victorias":"")+'</span></div>'+team(name,shield)+'<div class="home-finalist-metrics"><span>Posesión media <b>'+e(values?covered(values.possession,values.possessionCovered,values.expected,percentage):"—")+'</b></span>'+bar(values?.possession)+'<span>Precisión de tiro <b>'+e(values?covered(values.accuracy,values.accuracyCovered,values.expected,percentage):"—")+'</b></span>'+bar(values?.accuracy)+'</div></div>';
     };
-    return '<article class="home-match'+(showcase?' home-final-showcase':'')+'" data-home-match-id="'+e(m.id)+'"><div class="home-match-meta"><span>'+e(round(m.round)+" · "+m.position)+'</span><strong>'+e(status)+'</strong></div><div class="home-versus">'+(showcase?finalist(m.aId,m.aName,m.aShield,"Finalista A"):team(m.aName,m.aShield))+'<strong class="home-score">'+e(score)+'</strong>'+(showcase?finalist(m.bId,m.bName,m.bShield,"Finalista B"):team(m.bName,m.bShield))+'</div>'+(winner?'<p class="home-muted">Ganador: '+e(winner)+'</p>':'')+'<div class="home-actions">'+(m.done?(m.report?link(route(m),"Ficha técnica",true)+link(route(m,true),"Ver repetición",true):link(focus(m),"Ver resultado en el cuadro",true)):link(focus(m),"Ver en el cuadro",true))+'</div></article>';
+    if(!editorial){    return '<article class="home-match'+(showcase?' home-final-showcase':'')+'" data-home-match-id="'+e(m.id)+'"><div class="home-match-meta"><span>'+e(round(m.round)+" · "+m.position)+'</span><strong>'+e(status)+'</strong></div><div class="home-versus">'+(showcase?finalist(m.aId,m.aName,m.aShield,"Finalista A"):team(m.aName,m.aShield))+'<strong class="home-score">'+e(score)+'</strong>'+(showcase?finalist(m.bId,m.bName,m.bShield,"Finalista B"):team(m.bName,m.bShield))+'</div>'+(winner?'<p class="home-muted">Ganador: '+e(winner)+'</p>':'')+'<div class="home-actions">'+(m.done?(m.report?link(route(m),"Ficha técnica",true)+link(route(m,true),"Ver repetición",true):link(focus(m),"Ver resultado en el cuadro",true)):link(focus(m),"Ver en el cuadro",true))+'</div></article>';}
+    const tone=m.done?"done":live?"live":m.aId!=null&&m.bId!=null?"ready":"waiting";
+    const actions=m.done?(m.report?matchAction(route(m),"Ficha técnica","analytics",true)+matchAction(route(m,true),"Ver repetición","play_circle"):matchAction(focus(m),"Ver resultado en el cuadro","account_tree",true)):matchAction(focus(m),"Ver en el cuadro","account_tree",true);
+    const played=m.done?playedDate(m.playedAt):"";
+    return '<article class="home-match home-sport-card'+(showcase?' home-final-showcase':'')+'" data-home-match-id="'+e(m.id)+'"><div class="home-match-meta"><span class="home-match-round">'+icon(showcase?"emoji_events":"sports_soccer")+e(round(m.round)+" · "+m.position)+'</span><strong class="home-match-status" data-tone="'+tone+'"><i></i>'+e(status)+'</strong></div><div class="home-versus">'+(showcase?finalist(m.aId,m.aName,m.aShield,"Finalista A"):team(m.aName,m.aShield))+'<div class="home-score-column"><strong class="home-score">'+e(score)+'</strong><span>'+e(m.done?"Marcador final":live?"En juego":"Por disputar")+'</span></div>'+(showcase?finalist(m.bId,m.bName,m.bShield,"Finalista B"):team(m.bName,m.bShield))+'</div>'+(winner||played?'<div class="home-match-note">'+(winner?'<span>'+icon("task_alt")+'<span>Ganador: <b>'+e(winner)+'</b></span></span>':'')+(played?'<small>'+e(played)+'</small>':'')+'</div>':'')+'<div class="home-actions">'+actions+'</div></article>';
   }
   function registration(s) {
     let actions="",body="";
@@ -87,28 +105,28 @@
     else if(s.user.admin){body="Gestioná los clubes inscritos y prepará la próxima edición.";actions=link(go("admin"),"Gestionar equipos")+link(go("crear"),"Crear torneo",true);}
     else {body="Inscribí tu equipo y consultá el estado de aprobación.";actions=link(go("equipos"),"Registrar equipo");}
     const owned=s.user&&s.ownedTeams.length?'<div class="home-owned">'+s.ownedTeams.map(t=>'<span>'+e(t.name)+' · '+e(({APROBADO:"Aprobado",PENDIENTE:"Pendiente",RECHAZADO:"Rechazado"})[t.status]||t.status)+'</span>').join("")+'</div>':"";
-    return '<div class="home-registration"><div>'+label("Participación",s.registrationOpen?(s.tournament?"Próxima edición":"Inscribí tu equipo"):"Inscripciones cerradas",body)+owned+'</div><div class="home-actions">'+actions+'</div></div>';
+    return '<div class="home-registration"><div class="home-registration-copy"><span class="home-registration-icon">'+icon(s.registrationOpen?"app_registration":"lock")+'</span>'+label("Participación",s.registrationOpen?(s.tournament?"Próxima edición":"Inscribí tu equipo"):"Inscripciones cerradas",body)+owned+'</div><div class="home-actions">'+actions+'</div></div>';
   }
   function directory(s) {
     if(!s.approvedTeams.length)return "";
-    return label("Clubes habilitados","Conocé los equipos")+'<div class="home-clubs">'+s.approvedTeams.slice(0,12).map(t=>'<article>'+team(t.name,t.shield)+'</article>').join("")+'</div><div class="home-actions">'+link(go("equipos"),"Consultar directorio completo",true)+'</div>';
+    return label("Clubes habilitados","Conocé los equipos")+'<div class="home-clubs">'+s.approvedTeams.slice(0,12).map(t=>'<article class="home-club-tile">'+team(t.name,t.shield)+'<span class="home-club-verified">'+icon("verified")+' Aprobado</span></article>').join("")+'</div><div class="home-actions">'+link(go("equipos"),"Consultar directorio completo",true)+'</div>';
   }
   function finalistPath(s,entry) {
     if(!entry)return "";
     const t=entry.team, path=s.results.filter(m=>String(m.aId)===String(t.id)||String(m.bId)===String(t.id)).slice().sort((a,b)=>a.round-b.round||a.position-b.position);
-    return '<article class="home-path"><div class="home-path-head">'+team(t.name,t.shield)+'<span>'+e(entry.status==="CHAMPION"?"Campeón":"Subcampeón")+'</span></div><dl>'+[["PJ",entry.played],["V",entry.wins],["D",entry.losses],["GF",entry.gf],["GC",entry.ga]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+n(v)+'</dd></div>').join("")+'</dl><ol>'+path.map(m=>{const isA=String(m.aId)===String(t.id),won=String(m.winnerId)===String(t.id);return '<li><span>'+e(round(m.round))+'</span><strong>'+e(isA?m.bName:m.aName)+'</strong><span>'+n(isA?m.scoreA:m.scoreB)+' – '+n(isA?m.scoreB:m.scoreA)+' · '+(won?"Victoria":"Derrota")+'</span></li>';}).join("")+'</ol></article>';
+    return '<article class="home-path"><div class="home-path-head">'+team(t.name,t.shield)+'<span>'+e(entry.status==="CHAMPION"?"Campeón":"Subcampeón")+'</span></div><dl>'+[["PJ",entry.played],["V",entry.wins],["D",entry.losses],["GF",entry.gf],["GC",entry.ga]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+n(v)+'</dd></div>').join("")+'</dl><ol>'+path.map(m=>{const isA=String(m.aId)===String(t.id),won=String(m.winnerId)===String(t.id);return '<li><span class="home-path-round">'+e(round(m.round))+'</span><strong>'+e(isA?m.bName:m.aName)+'</strong><span class="home-path-result" data-won="'+won+'"><b>'+n(isA?m.scoreA:m.scoreB)+' – '+n(isA?m.scoreB:m.scoreA)+'</b><small>'+ (won?"Victoria":"Derrota")+'</small></span></li>';}).join("")+'</ol></article>';
   }
   function finalPanel(s) {
     if(!s.final||!["READY","DONE"].includes(s.finalState))return "";
     const m=s.final,winner=s.champion,runner=s.runnerUp,done=s.finalState==="DONE";
     let html=label("El combate por el título",done?"Resultado de la gran final":"La gran final",done?"Marcador registrado del último encuentro.":"Los dos finalistas están definidos; el partido aún no se ha disputado.");
-    if(done&&winner&&runner)html+='<div class="home-champion home-champion-banner"><div class="home-trophy-mark">'+icon("emoji_events")+'</div>'+crest(winner.name,winner.shield)+'<div><p class="home-kicker">Campeón del torneo</p><h3>'+e(winner.name)+'</h3><p>Subcampeón: '+e(runner.name)+'</p><small>'+e(playedDate(s.tournament.completedAt)?"Conclusión registrada: "+playedDate(s.tournament.completedAt):"Fecha de conclusión no registrada")+'</small></div></div>';
+    if(done&&winner&&runner)html+='<div class="home-champion home-champion-banner"><div class="home-trophy-mark">'+icon("emoji_events")+'</div>'+crest(winner.name,winner.shield)+'<div class="home-champion-copy"><p class="home-kicker">Campeón del torneo</p><h3>'+e(winner.name)+'</h3><p>Subcampeón: '+e(runner.name)+'</p><small>'+e(playedDate(s.tournament.completedAt)?"Conclusión registrada: "+playedDate(s.tournament.completedAt):"Fecha de conclusión no registrada")+'</small></div></div>';
     else if(done)html+='<p class="home-muted">No se pudo confirmar el campeón con los datos del torneo y de la final.</p>';
     html+=card(m,s,true);
     if(done&&s.finalReport){
       const total=s.finalReport.total;
       html+='<div class="home-final-stat"><h3>Estadísticas de la final</h3><p class="home-muted">Informe '+(s.finalReport.mode==="RECONSTRUIDA"?"histórico reconstruido":"de simulación")+'.</p><div class="home-stat-teams"><strong>'+e(m.aName)+'</strong><strong>'+e(m.bName)+'</strong></div>'+
-        [["Posesión","possession",true],["Tiros","shots"],["Tiros al arco","on"],["Pases","passes"],["Córners","corners"],["Faltas","fouls"]].map(([name,key,percent])=>'<div class="home-stat-row"><div><b>'+e(percent?percentage(total[key+"A"]):n(total[key+"A"]))+'</b><span>'+name+'</span><b>'+e(percent?percentage(total[key+"B"]):n(total[key+"B"]))+'</b></div></div>').join("")+'</div>';
+        [["Posesión","possession",true],["Tiros","shots"],["Tiros al arco","on"],["Pases","passes"],["Córners","corners"],["Faltas","fouls"]].map(([name,key,percent])=>compareStat(name,total[key+"A"],total[key+"B"],percent)).join("")+'</div>';
     }
     if(done&&s.winnerStats&&s.runnerStats)html+='<div class="home-final-paths"><h3>Camino hacia la final</h3><div class="home-path-grid">'+finalistPath(s,s.winnerStats)+finalistPath(s,s.runnerStats)+'</div></div>';
     return html;
@@ -118,14 +136,14 @@
     const stats=s.summary;
     const sorted=[...s.scorers].sort((a,b)=>b.goals-a.goals||String(a.player).localeCompare(String(b.player),"es")||String(a.team).localeCompare(String(b.team),"es"));
     return '<div class="home-sports-columns"><div class="home-scorers-panel">'+label("Estadísticas simuladas","Tabla de goleo individual",s.liveMatch?"Incluye los goles revelados del partido en vivo.":stats.reconstructed?"Incluye informes históricos reconstruidos.":"Goles registrados en las cronologías disponibles.")+
-      (s.topScorers.length?'<div class="home-top-scorers"><h3>'+ (s.topScorers.length===1?"Máximo goleador":"Máximos goleadores empatados")+'</h3><div class="home-clubs">'+s.topScorers.map(x=>'<article><p class="home-kicker">'+n(x.goals)+' goles</p><strong>'+e(x.player)+'</strong><p class="home-muted">'+e(x.team)+'</p></article>').join("")+'</div></div>':"")+
-      (sorted.length?'<div class="home-leaders">'+sorted.map(x=>'<div><strong>'+e(x.player)+'</strong><span>'+e(x.team)+'</span><b>'+n(x.goals)+' goles</b></div>').join("")+'</div>':'<p class="home-muted">No hay goleadores disponibles.</p>')+
-      (s.bestAttacks.length?'<div class="home-best-attack"><h3>'+ (s.bestAttacks.length>1?"Mejores ataques empatados":"Mejor ataque")+'</h3><p>'+s.bestAttacks.map(x=>e(x.team.name)).join(" · ")+' — '+n(s.bestAttacks[0].gf)+' goles en partidos finalizados.</p></div>':"")+'</div><div class="home-discipline-panel">'+label("Disciplina y control","Disciplina del torneo","Faltas de informes finalizados; el modelo no registra tarjetas.")+'<div class="home-discipline-count">'+icon("gavel")+'<strong>'+e(covered(stats.fouls,stats.coverage.fouls,stats.expected))+'</strong><span>Faltas registradas</span></div><p class="home-muted">Tarjetas amarillas y rojas: no registradas.</p></div></div>';
+      (s.topScorers.length?'<div class="home-top-scorers"><h3>'+ (s.topScorers.length===1?"Máximo goleador":"Máximos goleadores empatados")+'</h3><div class="home-clubs">'+s.topScorers.map(x=>'<article class="home-scorer-spotlight"><span class="home-scorer-medal">'+icon("military_tech")+'</span><div><p class="home-kicker">Máximo goleador</p><strong>'+e(x.player)+'</strong><p class="home-muted">'+e(x.team)+'</p></div><b class="home-goal-total">'+n(x.goals)+'<small>goles</small></b></article>').join("")+'</div></div>':"")+
+      (sorted.length?'<div class="home-leaders">'+sorted.map(x=>'<div class="home-leader-row"><span class="home-leader-rank">'+(sorted.findIndex(y=>y.goals===x.goals)+1)+'</span><div class="home-leader-name"><strong>'+e(x.player)+'</strong><span>'+e(x.team)+'</span></div><div class="home-leader-bar" aria-hidden="true"><i style="width:'+(sorted[0].goals>0?Math.max(0,Math.min(100,100*x.goals/sorted[0].goals)):0)+'%"></i></div><b>'+n(x.goals)+' goles</b></div>').join("")+'</div>':'<p class="home-muted">No hay goleadores disponibles.</p>')+
+      (s.bestAttacks.length?'<div class="home-best-attack"><h3>'+ (s.bestAttacks.length>1?"Mejores ataques empatados":"Mejor ataque")+'</h3><p>'+s.bestAttacks.map(x=>e(x.team.name)).join(" · ")+' — '+n(s.bestAttacks[0].gf)+' goles en partidos finalizados.</p></div>':"")+'</div><div class="home-discipline-panel">'+label("Disciplina y control","Disciplina del torneo","Faltas de informes finalizados; el modelo no registra tarjetas.")+'<div class="home-discipline-count">'+icon("gavel")+'<strong>'+e(covered(stats.fouls,stats.coverage.fouls,stats.expected))+'</strong><span>Faltas registradas</span></div><div class="home-discipline-cards"><div><i class="home-card-yellow" aria-hidden="true"></i><span>Amarillas</span><strong>No registradas</strong></div><div><i class="home-card-red" aria-hidden="true"></i><span>Rojas</span><strong>No registradas</strong></div></div></div></div>';
   }
   function rankings(s) {
     if(!s.finalized||!s.rankings.length)return "";
     const status=x=>x.status==="CHAMPION"?"Campeón":x.status==="RUNNER_UP"?"Subcampeón":x.status==="ELIMINATED"?"Eliminado · "+round(x.eliminatedRound):"En competencia · "+round(x.roundReached);
-    return label("Participantes","Desempeño por ronda","Eliminación directa: los equipos eliminados en una misma ronda no reciben posiciones de liga ni un puesto tercero o cuarto.")+'<div class="home-rankings">'+s.rankings.map(x=>'<article><div>'+team(x.team.name,x.team.shield)+'<small>'+e(status(x))+'</small></div><dl>'+[["PJ",x.played],["V",x.wins],["D",x.losses],["GF",x.gf],["GC",x.ga],["DG",x.difference]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+n(v)+'</dd></div>').join("")+'</dl><div class="home-ranking-stats"><small>Posesión: '+e(covered(x.stats.possession,x.stats.possessionCovered,x.stats.expected,percentage))+'</small><small>Precisión de tiro: '+e(covered(x.stats.accuracy,x.stats.accuracyCovered,x.stats.expected,percentage))+'</small></div></article>').join("")+'</div>';
+    return label("Participantes","Desempeño por ronda","Eliminación directa: los equipos eliminados en una misma ronda no reciben posiciones de liga ni un puesto tercero o cuarto.")+'<div class="home-rankings">'+s.rankings.map(x=>'<article class="home-ranking-row" data-team-status="'+e(x.status)+'"><div class="home-ranking-identity">'+team(x.team.name,x.team.shield)+'<small class="home-ranking-status">'+e(status(x))+'</small></div><dl>'+[["PJ",x.played],["V",x.wins],["D",x.losses],["GF",x.gf],["GC",x.ga],["DG",x.difference]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+n(v)+'</dd></div>').join("")+'</dl><div class="home-ranking-stats"><small>Posesión: '+e(covered(x.stats.possession,x.stats.possessionCovered,x.stats.expected,percentage))+'</small><small>Precisión de tiro: '+e(covered(x.stats.accuracy,x.stats.accuracyCovered,x.stats.expected,percentage))+'</small></div></article>').join("")+'</div>';
   }
   // Stable DOM for the duration of an encounter. Only its values and event list change.
   function patchText(id,value) {
@@ -180,7 +198,7 @@
       const last=s.lastResult;
       el.innerHTML=label("Pausa de la transmisión","Entre encuentros","El siguiente partido comienza automáticamente.")+
       '<div class="home-break-clock"><span class="home-kicker">Próximo inicio</span><strong id="home-break-remaining">—</strong><progress id="home-break-progress" max="20" value="0" aria-label="Progreso del descanso"></progress></div>'+
-      '<div class="home-break-grid">'+(last?'<div><h3>Último resultado</h3>'+card(last,s)+'</div>':"")+'<div><h3>Próximo encuentro</h3>'+card(b.next,s)+'</div></div>';
+      '<div class="home-break-grid">'+(last?'<div><h3>Último resultado</h3>'+card(last,s,false,false)+'</div>':"")+'<div><h3>Próximo encuentro</h3>'+card(b.next,s,false,false)+'</div></div>';
     }
     el.hidden=false;
     patchText("home-break-remaining",b.remainingSeconds==null?"Esperando actualización":n(b.remainingSeconds)+" s");
@@ -247,7 +265,7 @@
     section("report-summary",reportSummary(s));
     section("registration",registration(s));
     section("directory",!s.tournament?directory(s):"");
-    section("how-it-works",!s.tournament?label("Cómo funciona","De tu inscripción al campeonato")+'<div class="home-steps"><article><b>01</b><h3>Creá tu cuenta</h3><p>Accedé a tu perfil.</p></article><article><b>02</b><h3>Registrá tu club</h3><p>Esperá la aprobación.</p></article><article><b>03</b><h3>Participá</h3><p>El administrador selecciona 16 equipos por edición.</p></article></div>':"");
+    section("how-it-works",!s.tournament?label("Cómo funciona","De tu inscripción al campeonato")+'<div class="home-steps"><article><div class="home-step-top">'+icon("person")+'<b>01</b></div><h3>Creá tu cuenta</h3><p>Accedé a tu perfil.</p></article><article><div class="home-step-top">'+icon("shield")+'<b>02</b></div><h3>Registrá tu club</h3><p>Esperá la aprobación.</p></article><article><div class="home-step-top">'+icon("emoji_events")+'<b>03</b></div><h3>Participá</h3><p>El administrador selecciona 16 equipos por edición.</p></article></div>':"");
     section("final",finalPanel(s));
     livePanel(s);
     breakPanel(s);
