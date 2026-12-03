@@ -15,22 +15,6 @@
 <div class="ske-panel"><div class="ske-block" style="width:35%;height:25px"></div><div class="ske-block" style="height:120px"></div><div class="ske-block" style="height:24px;width:70%"></div></div>
 <div class="ske-panel"><div class="ske-block" style="width:42%;height:25px"></div><div class="ske-cards"><div class="ske-block"></div><div class="ske-block"></div></div></div>
 </div><noscript><p style="padding:2rem;background:#fef3c7;color:#111">La interfaz necesita JavaScript para consultar los datos del torneo. Activá JavaScript para continuar.</p></noscript><%@ include file="partials/header.jspf" %><main class="w-full pt-28 bg-background min-h-screen" data-arena-main=""><% if (request.getAttribute("flash") != null) { %><div class="arena-flash <%= "error".equals(request.getAttribute("flashKind")) ? "error" : "" %>" role="status"><%=com.torneo.Web.esc(String.valueOf(request.getAttribute("flash")))%></div><% } %><div class="flex flex-col w-full">
-<!-- Top Ticker / Meta Status Bar -->
-<section class="w-full bg-surface-container-high px-margin py-space-sm flex flex-wrap items-center justify-between gap-space-sm" data-original-section="0">
-<div class="flex items-center gap-space-md">
-<div class="flex items-center gap-space-xs">
-<span class="w-2 h-2 rounded-full bg-secondary animate-ping"></span>
-<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface">EDICIÓN NACIONAL CLAUSURA</span>
-</div>
-<span class="text-on-surface-variant font-label-sm text-label-sm">/</span>
-<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">SISTEMA: ELIMINACIÓN DIRECTA 16K</span>
-</div>
-<div class="flex items-center gap-space-lg text-on-surface-variant font-label-sm text-label-sm uppercase">
-<span>ÁRBITROS FEDERADOS: <b class="text-on-surface">ASIGNADOS</b></span>
-<span>VAR CENTRALIZADO: <b class="text-secondary font-bold">ONLINE</b></span>
-<span>ESTADIO NACIONAL • SAN JOSÉ</span>
-</div>
-</section>
 <!-- Hero Editorial Section -->
 <section class="relative w-full bg-primary text-on-primary px-margin py-space-xl overflow-hidden" data-original-section="1">
 <!-- Subtle Architectural Background Grids and Scrim -->

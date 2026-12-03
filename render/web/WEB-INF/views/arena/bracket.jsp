@@ -15,24 +15,16 @@
 <div class="ske-panel"><div class="ske-block" style="width:35%;height:25px"></div><div class="ske-block" style="height:120px"></div><div class="ske-block" style="height:24px;width:70%"></div></div>
 <div class="ske-panel"><div class="ske-block" style="width:42%;height:25px"></div><div class="ske-cards"><div class="ske-block"></div><div class="ske-block"></div></div></div>
 </div><noscript><p style="padding:2rem;background:#fef3c7;color:#111">La interfaz necesita JavaScript para consultar los datos del torneo. Activá JavaScript para continuar.</p></noscript><%@ include file="partials/header.jspf" %><main class="w-full pt-28 bg-background min-h-screen" data-arena-main=""><% if (request.getAttribute("flash") != null) { %><div class="arena-flash <%= "error".equals(request.getAttribute("flashKind")) ? "error" : "" %>" role="status"><%=com.torneo.Web.esc(String.valueOf(request.getAttribute("flash")))%></div><% } %><div class="flex flex-col w-full">
-<!-- Sub-bar & Tournament Stage Breadcrumb -->
-<div class="w-full bg-surface-container-low px-margin py-space-sm flex flex-wrap items-center justify-between gap-space-md">
-<div class="flex items-center gap-space-sm">
-<span class="font-label-sm text-label-sm uppercase px-2 py-0.5 rounded bg-tertiary-container text-on-tertiary">Fase Eliminatoria</span>
-<span class="text-on-surface-variant font-label-sm text-label-sm">/</span>
-<span class="font-headline-md text-headline-md text-on-surface tracking-tight uppercase"><span id="arena-bracket-title">Cuadro eliminatorio oficial</span></span>
-<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-secondary-container text-on-secondary-container tracking-wider uppercase">16 Equipos • Knockout Directo</span>
-</div>
-<div class="flex items-center gap-space-sm">
-<div class="flex items-center gap-1.5 px-3 py-1 bg-surface rounded-lg shadow-sm">
-<span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
-<span class="font-label-sm text-label-sm text-on-surface uppercase tracking-wider"><span id="arena-bracket-prize">Premio por confirmar</span></span>
-</div>
-<button class="px-3 py-1 bg-surface-container hover:bg-surface-container-high rounded font-label-sm text-label-sm uppercase text-on-surface flex items-center gap-1 transition-colors" id="btn-export-bracket">
-<span class="material-symbols-outlined text-[15px]">file_download</span>
-        Exportar SVG
-      </button>
-</div>
+
+<div class="arena-page-heading arena-bracket-page-heading">
+  <div class="arena-page-heading-copy">
+    <span class="arena-page-eyebrow">TORNEO ELIMINATORIO</span>
+    <h1 id="arena-bracket-title">Cuadro eliminatorio</h1>
+  </div>
+  <div class="arena-bracket-heading-actions">
+    <span class="arena-bracket-prize" id="arena-bracket-prize">Premio por confirmar</span>
+    <button class="arena-action-secondary" type="button" id="btn-export-bracket"><span class="material-symbols-outlined">file_download</span> Exportar SVG</button>
+  </div>
 </div>
 <!-- Interactive Controls Hub -->
 <div class="arena-bracket-controls w-full bg-surface px-margin py-space-md shadow-sm z-30 sticky top-20">
@@ -96,11 +88,7 @@
 <span class="text-error font-bold">Tiempo Extra (TE)</span>
 </div>
 </div>
-<div class="flex items-center gap-space-sm">
-<span>15 encuentros eliminatorios</span>
-<span>•</span>
-<span class="text-on-surface font-bold">Información y marcadores actualizados</span>
-</div>
+
 </div>
 <!-- Main Bracket Panoramic Canvas Wrapper -->
 <div class="w-full overflow-x-auto overflow-y-hidden bg-background relative cursor-grab active:cursor-grabbing select-none" id="bracket-viewport" style="min-height: 860px;">

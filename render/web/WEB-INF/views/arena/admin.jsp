@@ -15,39 +15,15 @@
 <div class="ske-panel"><div class="ske-block" style="width:35%;height:25px"></div><div class="ske-block" style="height:120px"></div><div class="ske-block" style="height:24px;width:70%"></div></div>
 <div class="ske-panel"><div class="ske-block" style="width:42%;height:25px"></div><div class="ske-cards"><div class="ske-block"></div><div class="ske-block"></div></div></div>
 </div><noscript><p style="padding:2rem;background:#fef3c7;color:#111">La interfaz necesita JavaScript para consultar los datos del torneo. Activá JavaScript para continuar.</p></noscript><%@ include file="partials/header.jspf" %><main class="w-full pt-28 bg-background min-h-screen" data-arena-main=""><% if (request.getAttribute("flash") != null) { %><div class="arena-flash <%= "error".equals(request.getAttribute("flashKind")) ? "error" : "" %>" role="status"><%=com.torneo.Web.esc(String.valueOf(request.getAttribute("flash")))%></div><% } %><div class="flex flex-col w-full">
-<!-- Sub-bar: Admin Context & High-Frequency Operations -->
-<div class="w-full bg-surface-container-high px-margin py-space-sm flex flex-wrap items-center justify-between gap-space-md">
-<div class="flex items-center gap-space-md">
-<div class="flex items-center gap-space-xs font-label-md text-label-md uppercase tracking-wider text-primary">
-<span class="w-2.5 h-2.5 rounded-full bg-secondary animate-ping"></span>
-<span class="font-headline-md text-headline-md tracking-tight">OPERACIONES LIVE //</span>
-<span class="text-on-surface-variant font-body-md text-body-md">COPA PREMIER 2026</span>
-</div>
-<span class="bg-primary text-on-primary font-label-sm text-label-sm px-2 py-0.5 rounded uppercase">Edición Oficial</span>
-</div>
-<!-- Quick Status Pill & Global Seed State -->
-<div class="flex items-center gap-space-sm">
-<div class="hidden sm:flex items-center gap-2 bg-surface px-space-md py-1 rounded shadow-sm">
-<span class="material-symbols-outlined text-[16px] text-secondary">lock</span>
-<span class="font-label-sm text-label-sm uppercase text-on-surface tracking-wider">Cuadro Bloqueado (16/16 Seeds)</span>
-</div>
-<!-- Blocked New Tournament Launcher with Tooltip -->
-<div class="relative group cursor-not-allowed">
-<button class="opacity-50 bg-surface-container-highest text-on-surface-variant font-label-md text-label-md uppercase px-space-md py-2 rounded flex items-center gap-1.5 cursor-not-allowed" disabled="">
-<span class="material-symbols-outlined text-[16px]">add_circle</span>
-          Nuevo Torneo
-        </button>
-<div class="absolute right-0 top-full mt-2 hidden group-hover:flex flex-col w-64 p-3 bg-inverse-surface text-inverse-on-surface rounded shadow-xl z-50 pointer-events-none">
-<div class="flex items-center gap-1.5 text-secondary-fixed mb-1 font-label-sm text-label-sm uppercase">
-<span class="material-symbols-outlined text-[14px]">lock_clock</span>
-            Acción Restringida
-          </div>
-<p class="font-body-sm text-body-sm leading-snug">
-            Debe finalizarse el torneo actual y coronar campeón antes de crear un nuevo torneo eliminatorio.
-          </p>
-</div>
-</div>
-</div>
+
+<div class="arena-page-heading arena-admin-page-heading">
+  <div class="arena-page-heading-copy"><span class="arena-page-eyebrow">PANEL DE CONTROL</span><h1>Administración</h1></div>
+  <div class="arena-admin-toolbar-actions">
+    <span class="arena-tournament-status"><span class="material-symbols-outlined">lock</span><span>Cuadro Bloqueado (16/16 Seeds)</span></span>
+    <button id="arena-new-tournament" class="arena-action-secondary" type="button" disabled>
+      <span class="material-symbols-outlined">add_circle</span> Nuevo torneo
+    </button>
+  </div>
 </div>
 <!-- Main Administrative Canvas -->
 <div class="w-full px-margin py-space-lg flex flex-col gap-space-xl">
@@ -119,28 +95,10 @@
 </div>
 </div>
 </section>
-<!-- 3. TOURNAMENT GLOBAL CONTROLS BAR -->
-<section class="bg-primary text-on-primary p-space-md rounded shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-space-md" data-original-section="1">
-<div class="flex items-center gap-space-md">
-<div class="w-12 h-12 bg-secondary/20 rounded flex items-center justify-center shrink-0">
-<span class="material-symbols-outlined text-secondary text-[28px]">account_tree</span>
-</div>
-<div class="flex flex-col">
-<div class="flex items-center gap-space-sm flex-wrap">
-<span class="font-headline-md text-headline-md uppercase tracking-tight">Estructura del Cuadro</span>
-<span class="bg-secondary text-on-secondary font-label-sm text-label-sm uppercase px-2 py-0.5 rounded">15 Partidos Totales</span>
-</div>
-<p class="font-body-sm text-body-sm text-on-primary-container mt-0.5">
-            Llaves bloqueadas y sorteadas en estándar simple eliminación de 16 equipos. Árbol de progresión matemática activo.
-          </p>
-</div>
-</div>
-<div class="flex items-center gap-space-sm shrink-0">
-<button class="bg-secondary hover:bg-on-secondary-container text-on-secondary font-label-md text-label-md uppercase px-space-lg py-2.5 rounded shadow-sm flex items-center gap-2 transition-all" id="open-batch-sim-modal">
-<span class="material-symbols-outlined text-[18px]">bolt</span>
-          ⚡ Simular Todos los Partidos Pendientes
-        </button>
-</div>
+
+<section class="arena-tournament-controls bg-primary text-on-primary p-space-md rounded shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-space-md" data-original-section="1">
+  <h2 class="arena-control-title">Estructura del cuadro</h2>
+  <button class="arena-action arena-simulate-all" id="open-batch-sim-modal" type="button">Simular todos los partidos pendientes</button>
 </section>
 <!-- 4. GESTOR DE MARCADORES Y PARTIDOS (OCTAVOS, CUARTOS, SEMIFINALES, FINAL) -->
 <section class="flex flex-col gap-space-md" data-original-section="2">
@@ -489,6 +447,33 @@
 <span class="text-on-surface-variant hover:text-primary px-2 py-1 rounded font-label-sm text-label-sm cursor-pointer">Pendientes (1)</span>
 <span class="text-on-surface-variant hover:text-primary px-2 py-1 rounded font-label-sm text-label-sm cursor-pointer">Rechazados (2)</span>
 </div>
+</div>
+
+<div class="arena-admin-tools">
+  <details id="arena-quick-add-team" class="arena-admin-details">
+    <summary><span class="material-symbols-outlined">add_circle</span> Agregar equipo manualmente</summary>
+    <form method="post" action="<%=request.getContextPath()%>/app" class="arena-admin-mini-form">
+      <input type="hidden" name="csrf" value="<%=com.torneo.Web.esc((String)request.getAttribute("csrf"))%>"/>
+      <input type="hidden" name="action" value="team.adminCreate"/>
+      <label>Nombre del equipo<input name="name" maxlength="100" minlength="3" autocomplete="off" required placeholder="Nombre del club"/></label>
+      <label>Teléfono (opcional)<input name="phone" maxlength="20" inputmode="tel" placeholder="00000000"/></label>
+      <label>Escudo (URL opcional)<input name="shield" maxlength="1024" type="url" placeholder="https://..."/></label>
+      <label class="arena-quick-approval"><input type="checkbox" name="approved" checked/> Habilitar para el próximo torneo</label>
+      <button class="arena-action" type="submit">Guardar equipo</button>
+      <p>Podés agregar tantos clubes como necesités; en el torneo elegís 16.</p>
+    </form>
+  </details>
+  <details id="arena-admin-profile" class="arena-admin-details">
+    <summary><span class="material-symbols-outlined">person</span> Editar nombre del administrador</summary>
+    <form method="post" action="<%=request.getContextPath()%>/app" class="arena-admin-mini-form arena-admin-profile-form">
+      <input type="hidden" name="csrf" value="<%=com.torneo.Web.esc((String)request.getAttribute("csrf"))%>"/>
+      <input type="hidden" name="action" value="admin.profile"/>
+      <label>Nombre que aparece en el encabezado
+        <input name="fullName" maxlength="120" minlength="3" value="<%=com.torneo.Web.esc(com.torneo.Web.user(request).name)%>" required/>
+      </label>
+      <button class="arena-action-secondary" type="submit">Actualizar nombre</button>
+    </form>
+  </details>
 </div>
 <!-- Teams Registration Table Card -->
 <div class="bg-surface rounded shadow-sm overflow-hidden">
