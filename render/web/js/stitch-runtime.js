@@ -1272,7 +1272,7 @@
         });
         quickForm.setAttribute("aria-disabled", String(active));
       }
-      if (location.hash === "#arena-quick-add-team" && quickAdd && !active) {
+      if (typeof location !== "undefined" && location.hash === "#arena-quick-add-team" && quickAdd && !active) {
         quickAdd.open = true;
         window.requestAnimationFrame?.(() => quickAdd.scrollIntoView({
           behavior: "smooth", block: "start",
