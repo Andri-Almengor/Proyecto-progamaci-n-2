@@ -48,6 +48,26 @@ public class TournamentFlowTest {
             Store.setApproval(id, true);
         }
         assertEquals(16, Store.load().approved);
+        // Pueden existir más de 16 clubes habilitados: se eligen 16 por edición.
+        for (int i = 17; i <= 20; i++) {
+            String extraName = "CI Reserva " + i + " " + suffix;
+            long extraId;
+            try (Connection c = DB.open();
+                    PreparedStatement p = c.prepareStatement(
+                            "INSERT INTO teams(name, shield_url, phone, owner_id) VALUES (?, '', '88888888', ?)",
+                            Statement.RETURN_GENERATED_KEYS)) {
+                p.setString(1, extraName);
+                p.setLong(2, owner);
+                p.executeUpdate();
+                try (ResultSet generated = p.getGeneratedKeys()) {
+                    assertTrue(generated.next());
+                    extraId = generated.getLong(1);
+                }
+            }
+            Store.setApproval(extraId, true);
+        }
+        assertEquals(20, Store.load().approved,
+            "El catálogo admite 20 clubes aprobados, pero el cuadro usa 16");
         Store.createTournament(
                 "Copa CI " + suffix,
                 "",
