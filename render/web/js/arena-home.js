@@ -37,28 +37,48 @@
     }
     el.hidden=false;
   }
+  // Restore the original Stitch editorial composition, retaining the authoritative model.
+  const originalTrophy="https://lh3.googleusercontent.com/aida-public/AB6AXuBMOu45swSCeoJmuOEeq8TgU5M1AcXK7-SUF5b39F3DfyVbIEc1jTKkHXgL-LIhqhw5VnF37gfCgH0KrH2vKlXg_Tkt7JRm1-L8gZPKa8bNx9vrG5Jp8yqI8528b5DvGneWfwGVDeGm3uv9fqNzIjCIpyaKYfAwHYIvIV1_6aXmMpk0HqhCaQN4ZDYWsnM4h4rc0zgUSlhFeSEw3jjt24RJI8xr-_FXJctD_jdesW4";
+  const spec=(name,value)=>'<div class="home-hero-spec"><span>'+e(name)+'</span><strong>'+e(value)+'</strong></div>';
+  function trophy(s) {
+    const t=s.tournament,cover=url(t?.image)||originalTrophy;
+    return '<aside class="home-hero-art arena-home-trophy"><div class="home-trophy-caption"><span>'+e(t?"Trofeo de la competición":"El desafío")+'</span>'+icon("military_tech")+'</div><div class="home-trophy-visual">'+icon("emoji_events")+'<img class="home-cover" alt="" referrerpolicy="no-referrer" src="'+e(cover)+'"><div class="home-trophy-overlay">'+e(t?.name||"BracketArena")+'<small>'+e(t?.image?"Portada del torneo":"Imagen ilustrativa del trofeo")+'</small></div></div>'+
+      (t?'<div class="home-trophy-progress"><div><span>Progreso del torneo</span><strong>'+s.finalized+' / '+s.totalMatches+' partidos</strong></div><progress max="100" value="'+s.progress+'" aria-label="Progreso del torneo"></progress><div class="home-trophy-rounds">'+s.rounds.map(r=>'<span>'+e(["","Octavos","Cuartos","Semis","Final"][r.round])+' '+r.completed+'/'+r.total+'</span>').join("")+'</div></div>':'<div class="home-trophy-progress"><div><span>Formato de competición</span><strong>16 clubes</strong></div><div class="home-trophy-rounds"><span>4 rondas</span><span>15 encuentros</span><span>1 campeón</span></div></div>')+'</aside>';
+  }
   function hero(s) {
-    const t=s.tournament, finished=s.state==="FINISHED";
-    if(!t)return '<div class="home-hero-copy"><p class="home-kicker">Bienvenido a BracketArena</p><h1 id="home-title">Tu próximo desafío.<br>Tu próximo campeón.</h1><p>Bienvenido a BracketArena, el espacio para registrar clubes, disputar torneos eliminatorios y seguir cada encuentro.</p><div class="home-actions">'+link(go(s.user?"equipos":"login"),"Registrar equipo")+(!s.user?link(go("registro"),"Crear cuenta",true):link(go("equipos"),"Ver clubes",true))+'</div></div><div class="home-hero-art">'+icon("emoji_events")+'<strong>16 equipos</strong><span>4 rondas · 1 campeón</span><small>Formato de cada edición</small></div>';
-    const title=finished&&s.champion?s.champion.name:t.name;
-    const eyebrow=finished?"Torneo finalizado":s.state==="LIVE_PLAYING"?"● Partido en vivo":s.state==="LIVE_BREAK"?"Descanso entre partidos":"Torneo activo";
-    return '<div class="home-hero-copy"><p class="home-kicker">'+e(eyebrow)+'</p><h1 id="home-title">'+e(title)+'</h1><p>'+e(finished?(s.champion?"Campeón de "+t.name:"Resultados de "+t.name):"Eliminación directa · "+modes[s.creationMode])+'</p><div class="home-hero-meta"><span>'+e(finished?(playedDate(t.completedAt)?"Finalizado: "+playedDate(t.completedAt):"Fecha de conclusión no registrada"):"Fechas previstas: "+date(t.start)+" – "+date(t.end))+'</span><span>Premio anunciado: '+e(t.prize==null?"No registrado":"₡"+n(t.prize))+'</span></div><div class="home-actions">'+link(go("cuadro"),"Ver cuadro completo")+(s.finalized?'<a class="home-button home-button-secondary" href="#arena-home-results">Ver resultados</a>':'')+'</div></div><div class="home-hero-art">'+(finished&&s.champion?crest(s.champion.name,s.champion.shield):url(t.image)?'<img class="home-cover" alt="" src="'+e(url(t.image))+'">':icon("emoji_events"))+'<strong>'+e(s.finalized+" / "+s.totalMatches)+'</strong><span>Partidos completados</span><progress max="100" value="'+s.progress+'" aria-label="Progreso del torneo"></progress></div>';
+    const t=s.tournament,finished=s.state==="FINISHED";
+    const eyebrow=!t?"Convocatoria de clubes":finished?"Torneo finalizado":s.state==="LIVE_PLAYING"?"● Partido en vivo":s.state==="LIVE_BREAK"?"Descanso entre partidos":"Torneo activo";
+    const desc=!t?"Registrá tu club, seguí cada enfrentamiento y competí en un torneo de eliminación directa. El próximo campeonato comienza con tu equipo.":finished?(s.champion?"Campeón: "+s.champion.name+". Reviví la gran final y consultá todos los resultados del campeonato.":"Consultá los resultados registrados del campeonato."):"16 clubes en una competición de eliminación directa. Seguí el avance de cada ronda y los encuentros de esta edición.";
+    const specs=t?spec(finished?"Conclusión registrada":"Periodo oficial",finished?(playedDate(t.completedAt)?"Finalizado: "+playedDate(t.completedAt):"Fecha no registrada"):"Fechas previstas: "+date(t.start)+" – "+date(t.end))+spec("Bolsa de premios",t.prize==null?"No registrada":"₡ "+n(t.prize))+spec("Fase en curso",finished?"Campeonato concluido":round(s.round)):spec("Formato","Eliminación directa")+spec("Participantes","16 equipos")+spec("Competición","4 rondas");
+    const actions=t?link(go("cuadro"),"Ver cuadro")+(s.finalized?'<a class="home-button home-button-secondary" href="#arena-home-results">Ver resultados</a>':''):link(go(s.user?"equipos":"login"),"Registrar equipo")+(!s.user?link(go("registro"),"Crear cuenta",true):link(go("equipos"),"Ver clubes",true));
+    return '<div class="home-hero-inner"><div class="home-hero-copy"><div class="home-editorial-badges"><span>'+e(eyebrow)+'</span><span>'+e(t?modes[s.creationMode]:"Competición eliminatoria")+'</span></div><div class="home-editorial-title"><p class="home-kicker">'+e(t?"Torneo de eliminación directa":"El desafío comienza aquí")+'</p><h1 id="home-title">'+e(t?.name||"BracketArena")+'</h1></div><p>'+e(desc)+'</p><div class="home-hero-specs">'+specs+'</div><div class="home-actions">'+actions+'</div></div>'+trophy(s)+'</div>';
+  }
+  function kpi(name,value,hint,symbol,accent=false) {
+    return '<article class="home-metric home-editorial-kpi'+(accent?' home-kpi-accent':'')+'"><div><span>'+e(name)+'</span><strong>'+e(value)+'</strong><small>'+e(hint)+'</small></div><div class="home-kpi-icon">'+icon(symbol)+'</div></article>';
   }
   function overview(s) {
-    if(!s.tournament)return label("La comunidad","Clubes de BracketArena")+'<div class="home-metrics">'+metric("Clubes registrados",n(s.registeredCount))+metric("Clubes aprobados",n(s.approvedCount),"Disponibles para futuras selecciones")+'</div>';
+    if(!s.tournament)return '<div class="home-metrics home-primary-kpis">'+kpi("Clubes registrados",n(s.registeredCount),"Comunidad BracketArena","shield")+kpi("Clubes aprobados",n(s.approvedCount),"Habilitados para próximas ediciones","task_alt")+kpi("Formato de cada edición","16","Equipos participantes","groups")+kpi("Rondas por edición","4","Eliminación directa","account_tree")+'</div>';
     const finished=s.state==="FINISHED",stats=s.summary;
-    return label("La competición",finished?"Balance del campeonato":"Resumen del torneo")+
-      '<div class="home-metrics">'+metric("Participantes",n(s.participantCount))+metric("Completados",s.finalized+" / "+s.totalMatches,s.progress+"% de avance")+metric("Goles",n(s.totalGoals),s.liveMatch?n(s.finalizedGoals)+" finalizados · "+n(s.liveGoals)+" en vivo":"De partidos finalizados")+metric("Promedio de goles",n(s.averageGoals),"Por encuentro finalizado")+
-      (finished?metric("Modo de creación",modes[s.creationMode])+metric("Modalidad de resultados",modes[s.completionMode]):metric("Ronda actual",round(s.round)))+'</div>'+
-      '<div class="home-rounds">'+s.rounds.map(r=>'<div><span>'+round(r.round)+'</span><strong>'+r.completed+' / '+r.total+'</strong><progress aria-label="'+round(r.round)+'" max="'+Math.max(1,r.total)+'" value="'+r.completed+'"></progress>'+(r.goals!=null?'<small>'+n(r.goals)+' goles</small>':'')+'</div>').join("")+'</div>'+
-      (s.finalized?'<div class="home-report-summary"><div><h3>Estadísticas de informes finalizados</h3><p class="home-muted">'+stats.reports+' de '+stats.expected+' encuentros con informe. Datos simulados'+(stats.reconstructed?' · '+stats.reconstructed+' reconstruidos históricamente':'')+'. Las cifras entre paréntesis indican cobertura parcial.</p></div><div class="home-metrics">'+
-      [["Pases","passes"],["Tiros","shots"],["Tiros al arco","on"],["Ataques peligrosos","dangerous"],["Córners","corners"],["Faltas","fouls"]].map(([label,key])=>metric(label,covered(stats[key],stats.coverage[key],stats.expected))).join("")+metric("Precisión de tiro",covered(stats.accuracy,stats.accuracyCovered,stats.expected,percentage),"Tiros al arco / tiros")+'</div></div>':"");
+    return '<div class="home-metrics home-primary-kpis">'+kpi("Equipos participantes",n(s.participantCount),"Clubes seleccionados","shield")+kpi("Total partidos",n(s.totalMatches),"Cuatro rondas sin revancha","sports_soccer")+kpi("Partidos jugados",n(s.finalized),s.progress+"% de avance · "+n(s.pending)+" pendientes","task_alt",true)+kpi("Goles anotados",n(s.totalGoals),s.liveMatch?n(s.finalizedGoals)+" finalizados · "+n(s.liveGoals)+" en vivo":"Promedio: "+n(s.averageGoals)+" por encuentro","analytics")+'</div>'+
+      '<div class="home-overview-details">'+label("La competición",finished?"Balance del campeonato":"Progreso por ronda")+'<div class="home-rounds">'+s.rounds.map(r=>'<div><span>'+round(r.round)+'</span><strong>'+r.completed+' / '+r.total+'</strong><progress aria-label="'+round(r.round)+'" max="'+Math.max(1,r.total)+'" value="'+r.completed+'"></progress>'+(r.goals!=null?'<small>'+n(r.goals)+' goles</small>':'')+'</div>').join("")+'</div>'+
+      (finished?'<div class="home-metrics home-mode-metrics">'+metric("Modo de creación",modes[s.creationMode])+metric("Modalidad de resultados",modes[s.completionMode])+'</div>':"")+'</div>';
   }
-  function card(m,s) {
+  function reportSummary(s) {
+    if(!s.finalized)return "";
+    const stats=s.summary;
+    return label("Estadísticas consolidadas","Balance de los encuentros",stats.reports+' de '+stats.expected+' encuentros con informe. Datos simulados'+(stats.reconstructed?' · '+stats.reconstructed+' reconstruidos históricamente':'')+'. Las cifras entre paréntesis indican cobertura parcial.')+'<div class="home-metrics">'+
+      [["Pases","passes"],["Tiros","shots"],["Tiros al arco","on"],["Ataques peligrosos","dangerous"],["Córners","corners"],["Faltas","fouls"]].map(([name,key])=>metric(name,covered(stats[key],stats.coverage[key],stats.expected))).join("")+metric("Precisión de tiro",covered(stats.accuracy,stats.accuracyCovered,stats.expected,percentage),"Tiros al arco / tiros")+'</div>';
+  }
+  function card(m,s,showcase=false) {
     const live=s.liveMatch?.match.id===m.id, status=m.done?"Finalizado":live?"En vivo":m.aId!=null&&m.bId!=null?"Pendiente":"Por definir";
     const score=m.done?n(m.scoreA)+" – "+n(m.scoreB):live?n(s.liveMatch.scoreA)+" – "+n(s.liveMatch.scoreB):"VS";
     const winner=m.done&&m.winnerId!=null?(String(m.winnerId)===String(m.aId)?m.aName:String(m.winnerId)===String(m.bId)?m.bName:""):"";
-    return '<article class="home-match" data-home-match-id="'+e(m.id)+'"><div class="home-match-meta"><span>'+e(round(m.round)+" · "+m.position)+'</span><strong>'+e(status)+'</strong></div><div class="home-versus">'+team(m.aName,m.aShield)+'<strong class="home-score">'+e(score)+'</strong>'+team(m.bName,m.bShield)+'</div>'+(winner?'<p class="home-muted">Ganador: '+e(winner)+'</p>':'')+'<div class="home-actions">'+(m.done?(m.report?link(route(m),"Ficha técnica",true)+link(route(m,true),"Ver repetición",true):link(focus(m),"Ver resultado en el cuadro",true)):link(focus(m),"Ver en el cuadro",true))+'</div></article>';
+    const finalist=(id,name,shield,side)=>{
+      const entry=s.rankings.find(x=>String(x.team.id)===String(id));
+      const values=entry?.stats;
+      return '<div class="home-finalist"><div class="home-finalist-meta"><span>'+e(side)+'</span><span>'+e(entry?entry.wins+" victorias":"")+'</span></div>'+team(name,shield)+'<div class="home-finalist-metrics"><span>Posesión media <b>'+e(values?covered(values.possession,values.possessionCovered,values.expected,percentage):"—")+'</b></span><span>Precisión de tiro <b>'+e(values?covered(values.accuracy,values.accuracyCovered,values.expected,percentage):"—")+'</b></span></div></div>';
+    };
+    return '<article class="home-match'+(showcase?' home-final-showcase':'')+'" data-home-match-id="'+e(m.id)+'"><div class="home-match-meta"><span>'+e(round(m.round)+" · "+m.position)+'</span><strong>'+e(status)+'</strong></div><div class="home-versus">'+(showcase?finalist(m.aId,m.aName,m.aShield,"Finalista A"):team(m.aName,m.aShield))+'<strong class="home-score">'+e(score)+'</strong>'+(showcase?finalist(m.bId,m.bName,m.bShield,"Finalista B"):team(m.bName,m.bShield))+'</div>'+(winner?'<p class="home-muted">Ganador: '+e(winner)+'</p>':'')+'<div class="home-actions">'+(m.done?(m.report?link(route(m),"Ficha técnica",true)+link(route(m,true),"Ver repetición",true):link(focus(m),"Ver resultado en el cuadro",true)):link(focus(m),"Ver en el cuadro",true))+'</div></article>';
   }
   function registration(s) {
     let actions="",body="";
@@ -81,10 +101,10 @@
   function finalPanel(s) {
     if(!s.final||!["READY","DONE"].includes(s.finalState))return "";
     const m=s.final,winner=s.champion,runner=s.runnerUp,done=s.finalState==="DONE";
-    let html=label("El título",done?"Resultado de la gran final":"La gran final",done?"Marcador registrado del último encuentro.":"Los dos finalistas están definidos; el partido aún no se ha disputado.");
+    let html=label("El combate por el título",done?"Resultado de la gran final":"La gran final",done?"Marcador registrado del último encuentro.":"Los dos finalistas están definidos; el partido aún no se ha disputado.");
     if(done&&winner&&runner)html+='<div class="home-champion home-champion-banner"><div class="home-trophy-mark">'+icon("emoji_events")+'</div>'+crest(winner.name,winner.shield)+'<div><p class="home-kicker">Campeón del torneo</p><h3>'+e(winner.name)+'</h3><p>Subcampeón: '+e(runner.name)+'</p><small>'+e(playedDate(s.tournament.completedAt)?"Conclusión registrada: "+playedDate(s.tournament.completedAt):"Fecha de conclusión no registrada")+'</small></div></div>';
     else if(done)html+='<p class="home-muted">No se pudo confirmar el campeón con los datos del torneo y de la final.</p>';
-    html+=card(m,s);
+    html+=card(m,s,true);
     if(done&&s.finalReport){
       const total=s.finalReport.total;
       html+='<div class="home-final-stat"><h3>Estadísticas de la final</h3><p class="home-muted">Informe '+(s.finalReport.mode==="RECONSTRUIDA"?"histórico reconstruido":"de simulación")+'.</p><div class="home-stat-teams"><strong>'+e(m.aName)+'</strong><strong>'+e(m.bName)+'</strong></div>'+
@@ -97,10 +117,10 @@
     if(!s.finalized&&!s.liveMatch)return "";
     const stats=s.summary;
     const sorted=[...s.scorers].sort((a,b)=>b.goals-a.goals||String(a.player).localeCompare(String(b.player),"es")||String(a.team).localeCompare(String(b.team),"es"));
-    return label("Estadísticas simuladas",s.state==="FINISHED"?"Goleadores del campeonato":"Goleadores",s.liveMatch?"Incluye los goles revelados del partido en vivo.":stats.reconstructed?"Incluye informes históricos reconstruidos.":"Goles registrados en las cronologías disponibles.")+
+    return '<div class="home-sports-columns"><div class="home-scorers-panel">'+label("Estadísticas simuladas","Tabla de goleo individual",s.liveMatch?"Incluye los goles revelados del partido en vivo.":stats.reconstructed?"Incluye informes históricos reconstruidos.":"Goles registrados en las cronologías disponibles.")+
       (s.topScorers.length?'<div class="home-top-scorers"><h3>'+ (s.topScorers.length===1?"Máximo goleador":"Máximos goleadores empatados")+'</h3><div class="home-clubs">'+s.topScorers.map(x=>'<article><p class="home-kicker">'+n(x.goals)+' goles</p><strong>'+e(x.player)+'</strong><p class="home-muted">'+e(x.team)+'</p></article>').join("")+'</div></div>':"")+
       (sorted.length?'<div class="home-leaders">'+sorted.map(x=>'<div><strong>'+e(x.player)+'</strong><span>'+e(x.team)+'</span><b>'+n(x.goals)+' goles</b></div>').join("")+'</div>':'<p class="home-muted">No hay goleadores disponibles.</p>')+
-      (s.bestAttacks.length?'<div class="home-best-attack"><h3>'+ (s.bestAttacks.length>1?"Mejores ataques empatados":"Mejor ataque")+'</h3><p>'+s.bestAttacks.map(x=>e(x.team.name)).join(" · ")+' — '+n(s.bestAttacks[0].gf)+' goles en partidos finalizados.</p></div>':"");
+      (s.bestAttacks.length?'<div class="home-best-attack"><h3>'+ (s.bestAttacks.length>1?"Mejores ataques empatados":"Mejor ataque")+'</h3><p>'+s.bestAttacks.map(x=>e(x.team.name)).join(" · ")+' — '+n(s.bestAttacks[0].gf)+' goles en partidos finalizados.</p></div>':"")+'</div><div class="home-discipline-panel">'+label("Disciplina y control","Disciplina del torneo","Faltas de informes finalizados; el modelo no registra tarjetas.")+'<div class="home-discipline-count">'+icon("gavel")+'<strong>'+e(covered(stats.fouls,stats.coverage.fouls,stats.expected))+'</strong><span>Faltas registradas</span></div><p class="home-muted">Tarjetas amarillas y rojas: no registradas.</p></div></div>';
   }
   function rankings(s) {
     if(!s.finalized||!s.rankings.length)return "";
@@ -224,6 +244,7 @@
     }
     section("hero",hero(s));
     section("overview",overview(s));
+    section("report-summary",reportSummary(s));
     section("registration",registration(s));
     section("directory",!s.tournament?directory(s):"");
     section("how-it-works",!s.tournament?label("Cómo funciona","De tu inscripción al campeonato")+'<div class="home-steps"><article><b>01</b><h3>Creá tu cuenta</h3><p>Accedé a tu perfil.</p></article><article><b>02</b><h3>Registrá tu club</h3><p>Esperá la aprobación.</p></article><article><b>03</b><h3>Participá</h3><p>El administrador selecciona 16 equipos por edición.</p></article></div>':"");
