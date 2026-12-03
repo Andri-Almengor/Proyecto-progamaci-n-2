@@ -54,6 +54,7 @@
   }
   /** Retira los skeletons y muestra las secciones en cascada. */
   function reveal() {
+    window.ArenaIcons?.refresh?.();
     document.body.classList.remove("arena-loading");
     document.body.classList.add("arena-ready");
     const all = $$("main > div > section, main section, main > div > div");
@@ -68,6 +69,16 @@
     }
     $("#arena-skeleton")?.setAttribute("aria-busy", "false");
     window.setTimeout(() => $("#arena-skeleton")?.remove(), 650);
+  }
+  /** Mantiene el skeleton hasta completar el CSS/fuentes; con límite si hay red lenta. */
+  async function readyForTypography() {
+    window.ArenaIcons?.refresh?.();
+    if (!document.fonts?.ready) return;
+    await Promise.race([
+      document.fonts.ready.catch(() => {}),
+      new Promise((resolve) => window.setTimeout(resolve, 2200)),
+    ]);
+    window.ArenaIcons?.refresh?.();
   }
   /** Actualiza enlaces y permisos visibles de la barra de navegación. */
   function decorateNav(d) {
@@ -1061,7 +1072,7 @@
           /COPA PREMIER 2026/g,
           d.tournament?.name || "Sin torneo activo",
         )
-        .replace(/Hash: 88F4-CP25-LIVE/g, "DATOS PERSISTIDOS EN MYSQL")
+        .replace(/Hash: 88F4-CP25-LIVE/g, "DATOS PERSISTIDOS EN EL SERVIDOR")
         .replace(
           /Cuadro Bloqueado \(16\/16 Seeds\)/g,
           d.tournament ? "Cuadro generado (16 equipos)" : "Sin cuadro generado",
@@ -1071,7 +1082,7 @@
     const summaries = [
       [
         "Inscripción Oficial",
-        `${active ? 16 : d.approved} / 16`,
+        `${d.approved} clubes disponibles`,
         `${d.approved} equipos aprobados`,
       ],
       [
@@ -1261,7 +1272,7 @@
       <td class="p-space-md text-on-surface-variant">${esc(team.owner)}</td>
       <td class="p-space-md">${esc(team.phone)}</td>
       <td class="p-space-md"><span class="status-badge font-label-sm text-label-sm uppercase bg-surface-container-high px-2 py-1">${esc(team.status)}</span></td>
-      <td class="p-space-md text-right">${team.status === "PENDIENTE" ? `<form action="${base}/app" method="post" class="arena-status-actions"><input type="hidden" name="csrf" value="${esc(d.csrf)}"><input type="hidden" name="teamId" value="${team.id}"><button type="submit" name="action" value="team.approve">Aprobar</button><button type="submit" name="action" value="team.reject">Rechazar</button></form>` : '<span class="text-on-surface-variant">Registrado</span>'}</td></tr>`,
+      <td class="p-space-md text-right">${active ? '<span class="text-on-surface-variant">Torneo en curso</span>' : `<form action="${base}/app" method="post" class="arena-status-actions"><input type="hidden" name="csrf" value="${esc(d.csrf)}"><input type="hidden" name="teamId" value="${team.id}">${team.status !== "APROBADO" ? '<button type="submit" name="action" value="team.approve">Aprobar</button>' : '<button type="submit" name="action" value="team.reject">Retirar aprobación</button>'}${team.status === "PENDIENTE" ? '<button type="submit" name="action" value="team.reject">Rechazar</button>' : ""}</form>`}</td></tr>`,
               )
               .join("")
           : `<tr><td colspan="5">${note("No hay equipos inscritos en esta edición.", "SIN EQUIPOS REGISTRADOS")}</td></tr>`;
@@ -1695,20 +1706,95 @@
     }
     form.action = base + "/app";
     form.elements.csrf.value = d.csrf;
-    const approved = d.teams.filter((x) => x.status === "APROBADO");
-    if (selection)
+    // Los aprobados son CANDIDATOS; los 16 participantes se eligen aquí.
+    // Nunca preseleccionar automáticamente: el sorteo es una acción explícita.
+    const approved = d.teams.filter((team) => team.status === "APROBADO")
+      .sort((a, b) => a.name.localeCompare(b.name, "es"));
+    const teamSection = $(".arena-create-team-section", form);
+    const tools = document.createElement("div");
+    tools.className = "arena-team-selector-toolbar";
+    tools.innerHTML =
+      '<div class="arena-selection-status" role="status" aria-live="polite">' +
+        '<strong id="arena-selected-count">0 de 16 seleccionados</strong>' +
+        '<span id="arena-selected-hint">Elegí los participantes de esta edición.</span></div>' +
+      '<div class="arena-selection-actions">' +
+        '<button type="button" id="arena-pick-random" class="arena-action-secondary"' +
+        (approved.length < 16 ? ' disabled' : '') + '>Elegir 16 al azar</button>' +
+        '<button type="button" id="arena-clear-teams" class="arena-action-secondary">Limpiar selección</button>' +
+      '</div>' +
+      '<label class="arena-team-search-label">Buscar equipo' +
+        '<input type="search" id="arena-team-filter" placeholder="Nombre del club..."' +
+        ' autocomplete="off" aria-label="Buscar equipos aprobados"></label>';
+    teamSection?.insertBefore(tools, selection);
+    if (selection) {
       selection.innerHTML = approved.length
-        ? approved
-            .map(
-              (t) =>
-                `<label class="arena-team-option"><input type="checkbox" name="teamIds" value="${t.id}" checked><span class="arena-mini-crest">${esc(short(t.name))}</span><span>${esc(t.name)}</span></label>`,
-            )
-            .join("")
-        : note("Necesitás 16 equipos aprobados.");
+        ? approved.map((team) =>
+          '<label class="arena-team-option" data-selected="false" data-team-name="' +
+          esc(team.name.toLocaleLowerCase("es")) + '">' +
+          '<input type="checkbox" name="teamIds" value="' + team.id +
+          '" aria-label="Incluir ' + esc(team.name) + '">' +
+          '<span class="arena-mini-crest">' + esc(short(team.name)) + '</span>' +
+          '<span>' + esc(team.name) + '</span></label>'
+        ).join("")
+        : note("Todavía no hay equipos aprobados. Habilitalos desde Administración.");
+    }
+    const boxes = $$('input[name="teamIds"]', form);
+    const checked = () => boxes.filter((input) => input.checked);
+    const updateSelection = () => {
+      const count = checked().length;
+      const indicator = $("#arena-selected-count", tools);
+      const hint = $("#arena-selected-hint", tools);
+      if (indicator) indicator.textContent = count + " de 16 seleccionados";
+      if (hint) hint.textContent = count === 16
+        ? "Listo. Podés quitar un equipo y agregar otro antes de generar el cuadro."
+        : count > 16 ? "Solo pueden participar 16 equipos."
+          : "Faltan " + (16 - count) + " equipos para completar el cuadro.";
+      tools.dataset.complete = String(count === 16);
+      for (const box of boxes) {
+        const label = box.closest(".arena-team-option");
+        if (label) label.dataset.selected = String(box.checked);
+      }
+    };
+    selection?.addEventListener("change", (event) => {
+      const input = event.target.closest('input[name="teamIds"]');
+      if (!input) return;
+      if (checked().length > 16) {
+        input.checked = false;
+        const hint = $("#arena-selected-hint", tools);
+        if (hint) hint.textContent = "Quitá primero un equipo para agregar otro.";
+      }
+      updateSelection();
+    });
+    $("#arena-pick-random", tools)?.addEventListener("click", () => {
+      if (boxes.length < 16) return;
+      // Fisher-Yates: todos los equipos aprobados tienen oportunidad de participar.
+      const shuffled = boxes.slice();
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      boxes.forEach((input) => input.checked = false);
+      shuffled.slice(0, 16).forEach((input) => input.checked = true);
+      updateSelection();
+    });
+    $("#arena-clear-teams", tools)?.addEventListener("click", () => {
+      boxes.forEach((input) => input.checked = false);
+      updateSelection();
+    });
+    $("#arena-team-filter", tools)?.addEventListener("input", (event) => {
+      const query = String(event.target.value || "").normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es").trim();
+      $$(".arena-team-option", selection).forEach((label) => {
+        const name = label.dataset.teamName.normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "");
+        label.hidden = !name.includes(query);
+      });
+    });
+    updateSelection();
     form.addEventListener("submit", (e) => {
-      if ($$('input[name="teamIds"]:checked', form).length !== 16) {
+      if (checked().length !== 16) {
         e.preventDefault();
-        alert("Seleccioná exactamente 16 equipos aprobados.");
+        alert("Seleccioná exactamente 16 participantes o utilizá el sorteo aleatorio.");
         return;
       }
       if (form.elements.end.value < form.elements.start.value) {
@@ -1887,7 +1973,7 @@
             drawLeaders(d, section(5));
             const cards = $$("div.grid > div", section(2));
             const values = [
-              d.tournament ? 16 : d.approved,
+              d.tournament ? 16 : d.teams.length,
               d.tournament ? 15 : 0,
               d.finalized,
               d.totalGoals
@@ -1989,6 +2075,7 @@
           : e.message,
       );
     } finally {
+      await readyForTypography();
       reveal();
     }
   }
