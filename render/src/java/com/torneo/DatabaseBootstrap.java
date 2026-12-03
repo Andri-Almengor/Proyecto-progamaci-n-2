@@ -21,13 +21,48 @@ import java.util.Locale;
 public final class DatabaseBootstrap implements ServletContextListener {
     private static final String SCHEMA = "/WEB-INF/postgres-schema.sql";
     private static final String[] TEAM_NAMES = {
-        "Leones del Valle", "Aguilas Doradas FC", "Halcones del Sur",
-        "Toros de Acero", "Pumas de la Montana", "Titanes del Norte",
-        "Guerreros del Sol", "Panteras Negras", "Rayos de Occidente",
-        "Dragones Rojos", "Lobos de la Capital", "Centuriones FC",
-        "Huracanes del Pacifico", "Deportivo Olimpo", "Fenix United",
-        "Estrellas del Caribe", "Academia Aurora", "Atletico Horizonte",
-        "Union Esmeralda", "Real Tempestad"
+        "Deportivo Saprissa",
+        "Liga Deportiva Alajuelense",
+        "Club Sport Herediano",
+        "Club Sport Cartaginés",
+        "Sporting FC",
+        "Asociación Deportiva San Carlos",
+        "Municipal Pérez Zeledón",
+        "Puntarenas FC",
+        "Inter San Carlos",
+        "Escorpiones de Belén",
+        "Guadalupe FC",
+        "Municipal Liberia",
+        "Santos de Guápiles",
+        "AD Guanacasteca",
+        "Municipal Grecia",
+        "AD Carmelita",
+        "Uruguay de Coronado",
+        "Jicaral Sercoba",
+        "Sarchí FC",
+        "Municipal Turrialba"
+    };
+    private static final String[] LEGACY_TEAMS = {
+        "Leones del Valle",
+        "Aguilas Doradas FC",
+        "Halcones del Sur",
+        "Toros de Acero",
+        "Pumas de la Montana",
+        "Titanes del Norte",
+        "Guerreros del Sol",
+        "Panteras Negras",
+        "Rayos de Occidente",
+        "Dragones Rojos",
+        "Lobos de la Capital",
+        "Centuriones FC",
+        "Huracanes del Pacifico",
+        "Deportivo Olimpo",
+        "Fenix United",
+        "Estrellas del Caribe",
+        "Academia Aurora",
+        "Atletico Horizonte",
+        "Union Esmeralda",
+        "Real Tempestad"
     };
 
     @Override
@@ -55,7 +90,14 @@ public final class DatabaseBootstrap implements ServletContextListener {
                             if (!part.isBlank()) sql.execute(part);
                         }
                     }
-                    long adminId = ensureAdmin(connection, email, password);
+                    String adminName = System.getenv("ADMIN_NAME");
+                    if (adminName == null || adminName.isBlank())
+                        adminName = "Administrador del Torneo";
+                    adminName = adminName.trim();
+                    if (adminName.length() < 3 || adminName.length() > 120)
+                        throw new IllegalStateException("ADMIN_NAME debe contener entre 3 y 120 caracteres.");
+                    long adminId = ensureAdmin(connection, email, password, adminName);
+                    renameLegacyDemoTeams(connection, adminId);
                     if ("true".equalsIgnoreCase(System.getenv("SEED_DEMO"))) {
                         seedDemoIfEmpty(connection, adminId);
                     }
@@ -72,14 +114,24 @@ public final class DatabaseBootstrap implements ServletContextListener {
         }
     }
 
-    private static long ensureAdmin(Connection connection, String email, String password)
+    private static long ensureAdmin(Connection connection, String email, String password, String adminName)
             throws Exception {
         // ON CONFLICT preserva contraseñas ya cambiadas y cuentas existentes.
         try (PreparedStatement statement = connection.prepareStatement(
                 "INSERT INTO users (full_name, email, password_hash, role) " +
-                "VALUES ('Administrador del Torneo', ?, ?, 'ADMIN') ON CONFLICT (email) DO NOTHING")) {
-            statement.setString(1, email);
-            statement.setString(2, Passwords.hash(password));
+                "VALUES (?, ?, ?, 'ADMIN') ON CONFLICT (email) DO NOTHING")) {
+            statement.setString(1, adminName);
+            statement.setString(2, email);
+            statement.setString(3, Passwords.hash(password));
+            statement.executeUpdate();
+        }
+        // Actualiza solo el nombre de plantilla de instalaciones anteriores.
+        // Los nombres personalizados nunca se sobrescriben.
+        try (PreparedStatement statement = connection.prepareStatement(
+                "UPDATE users SET full_name=? WHERE email=? AND role='ADMIN' " +
+                "AND full_name='Administrador del Torneo'")) {
+            statement.setString(1, adminName);
+            statement.setString(2, email);
             statement.executeUpdate();
         }
         try (PreparedStatement statement = connection.prepareStatement(
@@ -91,6 +143,28 @@ public final class DatabaseBootstrap implements ServletContextListener {
                             "ADMIN_EMAIL pertenece a una cuenta sin permisos ADMIN.");
                 }
                 return rows.getLong("id");
+            }
+        }
+    }
+
+    /**
+     * Actualiza exclusivamente los nombres sintéticos instalados por la demo previa.
+     * Conserva ID, estado de aprobación, responsable y todos los datos históricos.
+     * No renombra equipos incluidos en torneos ni registros personalizados.
+     */
+    private static void renameLegacyDemoTeams(Connection connection, long adminId)
+            throws Exception {
+        try (PreparedStatement change = connection.prepareStatement(
+                "UPDATE teams SET name=? WHERE name=? AND owner_id=? " +
+                "AND phone='00000000' AND shield_url='' " +
+                "AND NOT EXISTS (SELECT 1 FROM tournament_teams tt WHERE tt.team_id=teams.id) " +
+                "AND NOT EXISTS (SELECT 1 FROM teams existing WHERE existing.name=?)")) {
+            for (int i = 0; i < LEGACY_TEAMS.length; i++) {
+                change.setString(1, TEAM_NAMES[i]);
+                change.setString(2, LEGACY_TEAMS[i]);
+                change.setLong(3, adminId);
+                change.setString(4, TEAM_NAMES[i]);
+                change.executeUpdate();
             }
         }
     }
@@ -108,7 +182,7 @@ public final class DatabaseBootstrap implements ServletContextListener {
             for (int index = 0; index < TEAM_NAMES.length; index++) {
                 p.setString(1, TEAM_NAMES[index]);
                 p.setLong(2, adminId);
-                p.setString(3, index < 16 ? "APROBADO" : "PENDIENTE");
+                p.setString(3, "APROBADO");
                 p.addBatch();
             }
             p.executeBatch();

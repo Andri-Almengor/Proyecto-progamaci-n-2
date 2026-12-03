@@ -7,32 +7,24 @@
 <%@page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
 <!DOCTYPE html>
 
-<html class="light" lang="es"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_standard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@600;700&amp;display=swap" rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'"/>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><link href="<%=request.getContextPath()%>/css/stitch.css?v=2026-11-26-tactics-r5" rel="stylesheet"/><link href="<%=request.getContextPath()%>/css/stitch-bridge.css?v=2026-11-26-tactics-r5" rel="stylesheet"/></head><body class="bg-background font-body-md text-body-md text-on-surface antialiased arena-loading" data-arena-page="bracket"><div aria-busy="true" aria-label="Cargando datos del torneo" id="arena-skeleton">
+<html class="light" lang="es"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_standard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@600;700&amp;display=optional" rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'"/>
+<style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><link href="<%=request.getContextPath()%>/css/stitch.css?v=2026-12-03-admin-clean-r7" rel="stylesheet"/><link href="<%=request.getContextPath()%>/css/stitch-bridge.css?v=2026-12-03-admin-clean-r7" rel="stylesheet"/></head><body class="bg-background font-body-md text-body-md text-on-surface antialiased arena-loading" data-arena-page="bracket"><div aria-busy="true" aria-label="Cargando datos del torneo" id="arena-skeleton">
 <div class="ske-nav"><div class="ske-block" style="width:160px;height:28px"></div><div class="ske-block" style="width:300px;height:16px"></div><div class="ske-block" style="width:120px;height:25px"></div></div>
 <div class="ske-hero"><div><div class="ske-block" style="width:110px;height:14px"></div><div class="ske-block" style="width:80%;height:52px"></div><div class="ske-block" style="width:66%;height:18px"></div><div class="ske-block" style="width:73%;height:18px"></div><div class="ske-block" style="width:45%;height:35px"></div></div><div class="ske-block ske-cover"></div></div>
 <div class="ske-cards"><div class="ske-block"></div><div class="ske-block"></div><div class="ske-block"></div><div class="ske-block"></div></div>
 <div class="ske-panel"><div class="ske-block" style="width:35%;height:25px"></div><div class="ske-block" style="height:120px"></div><div class="ske-block" style="height:24px;width:70%"></div></div>
 <div class="ske-panel"><div class="ske-block" style="width:42%;height:25px"></div><div class="ske-cards"><div class="ske-block"></div><div class="ske-block"></div></div></div>
 </div><noscript><p style="padding:2rem;background:#fef3c7;color:#111">La interfaz necesita JavaScript para consultar los datos del torneo. Activá JavaScript para continuar.</p></noscript><%@ include file="partials/header.jspf" %><main class="w-full pt-28 bg-background min-h-screen" data-arena-main=""><% if (request.getAttribute("flash") != null) { %><div class="arena-flash <%= "error".equals(request.getAttribute("flashKind")) ? "error" : "" %>" role="status"><%=com.torneo.Web.esc(String.valueOf(request.getAttribute("flash")))%></div><% } %><div class="flex flex-col w-full">
-<!-- Sub-bar & Tournament Stage Breadcrumb -->
-<div class="w-full bg-surface-container-low px-margin py-space-sm flex flex-wrap items-center justify-between gap-space-md">
-<div class="flex items-center gap-space-sm">
-<span class="font-label-sm text-label-sm uppercase px-2 py-0.5 rounded bg-tertiary-container text-on-tertiary">Fase Eliminatoria</span>
-<span class="text-on-surface-variant font-label-sm text-label-sm">/</span>
-<span class="font-headline-md text-headline-md text-on-surface tracking-tight uppercase"><span id="arena-bracket-title">Cuadro eliminatorio oficial</span></span>
-<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-secondary-container text-on-secondary-container tracking-wider uppercase">16 Equipos • Knockout Directo</span>
-</div>
-<div class="flex items-center gap-space-sm">
-<div class="flex items-center gap-1.5 px-3 py-1 bg-surface rounded-lg shadow-sm">
-<span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
-<span class="font-label-sm text-label-sm text-on-surface uppercase tracking-wider"><span id="arena-bracket-prize">Premio por confirmar</span></span>
-</div>
-<button class="px-3 py-1 bg-surface-container hover:bg-surface-container-high rounded font-label-sm text-label-sm uppercase text-on-surface flex items-center gap-1 transition-colors" id="btn-export-bracket">
-<span class="material-symbols-outlined text-[15px]">file_download</span>
-        Exportar SVG
-      </button>
-</div>
+
+<div class="arena-page-heading arena-bracket-page-heading">
+  <div class="arena-page-heading-copy">
+    
+    <h1 id="arena-bracket-title">Cuadro eliminatorio</h1>
+  </div>
+  <div class="arena-bracket-heading-actions">
+    <span class="arena-bracket-prize" id="arena-bracket-prize">Premio por confirmar</span>
+    <button class="arena-action-secondary" type="button" id="btn-export-bracket"><span class="material-symbols-outlined">file_download</span> Exportar SVG</button>
+  </div>
 </div>
 <!-- Interactive Controls Hub -->
 <div class="arena-bracket-controls w-full bg-surface px-margin py-space-md shadow-sm z-30 sticky top-20">
@@ -96,11 +88,7 @@
 <span class="text-error font-bold">Tiempo Extra (TE)</span>
 </div>
 </div>
-<div class="flex items-center gap-space-sm">
-<span>15 encuentros eliminatorios</span>
-<span>•</span>
-<span class="text-on-surface font-bold">Información y marcadores actualizados</span>
-</div>
+
 </div>
 <!-- Main Bracket Panoramic Canvas Wrapper -->
 <div class="w-full overflow-x-auto overflow-y-hidden bg-background relative cursor-grab active:cursor-grabbing select-none" id="bracket-viewport" style="min-height: 860px;">
@@ -758,4 +746,4 @@
 <!-- Drawer Backdrop Overlay -->
 <div class="fixed inset-0 bg-primary/40 backdrop-blur-xs z-40 hidden transition-opacity duration-300" id="drawer-backdrop"></div>
 </div>
-</main><footer class="w-full bg-surface-container-low py-space-xl mt-space-xl"><div class="w-full px-margin flex flex-col md:flex-row items-center justify-between gap-space-md"><div class="flex items-center gap-space-sm"><div class="w-6 h-6 rounded bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-secondary text-[14px]">emoji_events</span></div><span class="font-headline-md text-headline-md uppercase text-on-surface">BRACKET ARENA</span></div><div class="font-body-sm text-body-sm text-on-surface-variant text-center">© 2026 Bracket Arena Technologies. Sistema Profesional de Gestión de Torneos Eliminatorios.</div><div class="flex items-center gap-space-md font-label-sm text-label-sm text-on-surface-variant uppercase"><a class="hover:text-on-surface transition-colors" href="#">Reglamento</a><a class="hover:text-on-surface transition-colors" href="#">Soporte</a><a class="hover:text-on-surface transition-colors" href="#">API Torneo</a></div></div></footer><script>window.ARENA_BASE = '<%=request.getContextPath()%>';</script><script defer="" src="<%=request.getContextPath()%>/js/stitch-runtime.js?v=2026-11-26-tactics-r5"></script></body></html>
+</main><footer class="w-full bg-surface-container-low py-space-xl mt-space-xl"><div class="w-full px-margin flex flex-col md:flex-row items-center justify-between gap-space-md"><div class="flex items-center gap-space-sm"><div class="w-6 h-6 rounded bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-secondary text-[14px]">emoji_events</span></div><span class="font-headline-md text-headline-md uppercase text-on-surface">BRACKET ARENA</span></div><div class="font-body-sm text-body-sm text-on-surface-variant text-center">© 2026 Bracket Arena Technologies. Sistema Profesional de Gestión de Torneos Eliminatorios.</div><div class="flex items-center gap-space-md font-label-sm text-label-sm text-on-surface-variant uppercase"><a class="hover:text-on-surface transition-colors" href="#">Reglamento</a><a class="hover:text-on-surface transition-colors" href="#">Soporte</a><a class="hover:text-on-surface transition-colors" href="#">API Torneo</a></div></div></footer><script>window.ARENA_BASE = '<%=request.getContextPath()%>';</script><script defer src="<%=request.getContextPath()%>/js/arena-icons.js?v=2026-12-03-admin-clean-r7"></script><script defer="" src="<%=request.getContextPath()%>/js/stitch-runtime.js?v=2026-12-03-admin-clean-r7"></script></body></html>

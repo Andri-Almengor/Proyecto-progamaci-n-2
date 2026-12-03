@@ -47,3 +47,10 @@ URL local del Docker: `http://localhost:10000/app`. En Render, el contexto ya es
 ## Sincronización del frontend
 
 Desde la raíz, `python tools/sync_to_render.py --check` verifica que los archivos **compartidos** coincidan; `python tools/sync_to_render.py` actualiza los componentes compartidos sin tocar el esquema PostgreSQL, la configuración Maven, los cambios Java de acceso a datos ni sus pruebas.
+
+## Nombre del administrador y registro rápido de clubes
+
+- El Blueprint define `ADMIN_NAME=Andrick Almengor`; la cuenta de administrador nueva usa ese nombre. Si existía una cuenta creada con el nombre genérico "Administrador del Torneo", se actualiza solo ese nombre de plantilla, sin alterar perfiles personalizados. **Cerrá sesión y volvé a ingresar** para renovar el nombre que está guardado en la sesión anterior.
+- En **Administración → Editar nombre del administrador** también podés corregir tu propio nombre; la sesión se actualiza de inmediato y el cambio persiste en PostgreSQL.
+- **Administración → Agregar equipo manualmente** crea un club y permite aprobarlo desde el inicio. El formulario está protegido por CSRF y se bloquea durante un torneo activo; los usuarios normales no pueden utilizarlo.
+- La aprobación habilita clubes candidatos; los 16 participantes se eligen manualmente (o al azar) en **Crear nuevo torneo**.

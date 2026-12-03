@@ -37,6 +37,8 @@ services:
         value: "5432"
       - key: DB_SSLMODE
         value: prefer
+      - key: ADMIN_NAME
+        value: Andrick Almengor
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD

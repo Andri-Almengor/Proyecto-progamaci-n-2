@@ -31,7 +31,7 @@ public final class AppServlet extends HttpServlet {
     private static final String VIEW_FOLDER = "/WEB-INF/views/arena/";
 
     // Sirve para detectar si Tomcat está mostrando un WAR anterior.
-    private static final String UI_RELEASE = "2026-11-26-tactics-r5";
+    private static final String UI_RELEASE = "2026-12-03-admin-clean-r7";
 
     private static final Set<String> ALLOWED_VIEWS =
             Set.of("inicio", "cuadro", "equipos", "admin", "crear", "login", "registro", "partido");
@@ -223,6 +223,26 @@ public final class AppServlet extends HttpServlet {
                             request,
                             "ok",
                             "¡Equipo inscrito! Está pendiente de aprobación del administrador.");
+                }
+                case "team.adminCreate" -> {
+                    requireAdmin(request);
+                    target = "admin";
+                    String phone = request.getParameter("phone");
+                    if (phone == null || phone.isBlank()) phone = "00000000";
+                    boolean approveNow = "on".equals(request.getParameter("approved"));
+                    Store.addTeam(Web.user(request), request.getParameter("name"),
+                                  phone, request.getParameter("shield"), approveNow);
+                    flash(request, "ok", approveNow
+                        ? "Club agregado y aprobado. Ya podés seleccionarlo para el torneo."
+                        : "Club agregado. Podés aprobarlo desde Administración.");
+                }
+                case "admin.profile" -> {
+                    requireAdmin(request);
+                    target = "admin";
+                    Store.User updated = Store.updateAdminName(
+                        Web.user(request), request.getParameter("fullName"));
+                    request.getSession().setAttribute("user", updated);
+                    flash(request, "ok", "Nombre de la cuenta actualizado a " + updated.name + ".");
                 }
                 case "team.approve", "team.reject" -> {
                     requireAdmin(request);
