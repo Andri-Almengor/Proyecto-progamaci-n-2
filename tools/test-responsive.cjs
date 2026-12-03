@@ -495,6 +495,42 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
       await check("cuadro",width,"#arena-mobile-bracket");
       assert.ok(await page.locator("[data-mobile-match]").count()>0);
     }
+    // Read-only live fixture using a real persisted match ID; no simulated writes.
+    {
+      const real=payload.matches.find(m=>m.done);
+      const game={...real,done:false,live:true,scoreA:1,scoreB:0,report:undefined};
+      const events=[{type:"GOL",minute:8,side:"A",player:"Jugador #9"},{type:"AMARILLA",minute:12,side:"B",player:"Jugador #4"},{type:"ROJA",minute:56,side:"B",player:"Jugador #5"},{type:"GOL",minute:80,side:"A",player:"Jugador #7"}];
+      let fixture={...payload,tournament:{...payload.tournament,status:"ACTIVO"},matches:payload.matches.map(m=>m.id===real.id?game:m),live:{mode:"LIVE",phase:"PLAYING",matchId:real.id,tournamentId:payload.tournament.id,minute:12,scoreA:1,scoreB:0,remainingSeconds:52,matchSeconds:60,disciplineRecorded:true,events,first:{possessionA:60,possessionB:40,shotsA:3,shotsB:1},second:{shotsA:0,shotsB:0}}};
+      const handler=route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(fixture)});
+      await page.route("**/arena-data",handler);
+      try{
+        await page.setViewportSize({width:390,height:844});
+        await ready("inicio");
+        const watch=page.locator('#arena-home-live-match a[href*="live=1"]');
+        assert.equal(await watch.count(),1);
+        await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),watch.click()]);
+        await page.locator("#arena-live-watch").waitFor({timeout:25000});
+        assert.equal(await page.locator("#live-watch-minute").textContent(),"12′");
+        assert.equal(await page.locator("#live-watch-score-a").textContent(),"1");
+        assert.equal(await page.locator(".arena-pitch-player:visible").count(),22);
+        assert.equal(await page.locator(".arena-pitch-player[data-card=AMARILLA]").count(),1);
+        assert.equal(await page.locator("#live-watch-events [data-live-event-minute]").count(),2);
+        assert.equal(await page.locator("#btn-play,#btn-jump,#progress-track").count(),0);
+        fixture={...fixture,live:{...fixture.live,minute:56,remainingSeconds:23}};
+        await page.waitForFunction(()=>document.getElementById("live-watch-minute")?.textContent==="56′",{},{timeout:15000});
+        assert.equal(await page.locator(".arena-pitch-player:visible").count(),21);
+        assert.equal(await page.locator("#live-watch-events [data-live-event-minute]").count(),3);
+        assert.equal(await page.locator('#live-watch-events [data-live-event-minute="80"]').count(),0);
+        for(const width of widths){await page.setViewportSize({width,height:844});await geometry("partido-vivo",width);}
+        fixture={...fixture,matches:fixture.matches.map(m=>m.id===real.id?real:m),live:{mode:"LIVE",phase:"BREAK",remainingSeconds:15}};
+        await page.waitForFunction(()=>document.getElementById("live-watch-status")?.textContent==="FINALIZADO",{},{timeout:15000});
+        assert.equal(await page.locator("#live-watch-score-a").textContent(),String(real.scoreA));
+        assert.equal(await page.locator("#live-watch-completed-actions a[href*='play=1']").count(),1);
+        assert.equal(await page.locator("#arena-live-watch").count(),1);
+        assert.deepEqual(errors,[]);
+        console.log("OK: visor 2D en vivo, tarjetas, sincronización, final y cinco anchos.");
+      }finally{await page.unroute("**/arena-data",handler);}
+    }
     await page.setViewportSize({width:1600,height:1000});
     await ready("cuadro");
     assert.ok(await page.locator("#bracket-viewport").isVisible(),"El panorama de escritorio debe conservarse");

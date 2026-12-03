@@ -135,6 +135,8 @@ jobs:
           node scripts/test-stitch-selectors.cjs
           node scripts/test-mobile-bracket.cjs
           node scripts/test-pitch.cjs
+          node scripts/test-live-watch.cjs
+          node --check web/js/arena-live-watch.js
           node --check web/js/arena-home.js
           node --check web/js/arena-home-state.js
           node scripts/test-home-state.cjs
@@ -363,6 +365,8 @@ jobs:
           node --check render/web/js/stitch-runtime.js
           node render/scripts/test-stitch-selectors.cjs
           node --check render/web/js/arena-pitch.js
+          node render/scripts/test-live-watch.cjs
+          node --check render/web/js/arena-live-watch.js
           node --check render/web/js/arena-icons.js
           node --check render/web/js/arena-home.js
           node --check render/web/js/arena-home-state.js

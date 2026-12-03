@@ -140,3 +140,18 @@ disciplinaryReplay.update(0,1);
 assert.equal(allPlayers.filter(p=>!p.hidden).length,22);
 assert.ok(allPlayers.every(p=>!p.dataset.card));
 console.log("OK: tarjetas, expulsión y retroceso del replay.");
+
+const liveField=node();
+liveField.querySelector=()=>null;
+const livePitch=API.create(liveField,{id:88,home:"Local",away:"Visita",events:[]});
+const originalPlayers=liveField.children[0].children;
+livePitch.update(12,1);
+assert.equal(originalPlayers.filter(p=>!p.hidden).length,22);
+livePitch.setEvents([{type:"ROJA",side:"B",minute:13,player:"Jugador #5"}]);
+livePitch.update(12,1);
+assert.equal(originalPlayers.filter(p=>!p.hidden).length,22);
+livePitch.update(13,1);
+assert.equal(originalPlayers.filter(p=>!p.hidden).length,21);
+assert.equal(liveField.children[0].children,originalPlayers);
+assert.match(liveField.children[2].textContent,/TARJETA ROJA/);
+console.log("OK: actualizaciones en vivo sin reconstruir jugadores.");

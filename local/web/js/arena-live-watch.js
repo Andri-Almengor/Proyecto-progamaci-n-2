@@ -66,7 +66,7 @@
     if(!current)return false;
     const s=snapshot(data,current.id);
     if(!s){disconnect("El encuentro ya no está disponible. Se conserva el último marcador confirmado.");return false;}
-    if(current.last&&!current.last.done&&!s.done&&s.minute<current.last.minute)return false;
+    if(current.last&&((current.last.done&&!s.done)||(!s.done&&s.minute<current.last.minute)))return false;
     current.disconnected=false;
     write("live-watch-connection",s.done?"Resultado definitivo":"Conexión activa · reloj del servidor");
     write("live-watch-status",s.done?"FINALIZADO":"● EN VIVO");$("live-watch-status").dataset.finished=String(s.done);
