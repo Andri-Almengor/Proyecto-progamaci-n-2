@@ -79,6 +79,7 @@ public class TournamentFlowTest {
         assertEquals(15, started.matches.size());
         assertEquals(16, started.participantIds.size());
         assertEquals("ACTIVO", started.tournament.status);
+        assertEquals("MANUAL", started.tournament.creationMode);
         Set<Long> shuffledTeams = new HashSet<>();
         for (Store.Match m : started.round(1)) {
             assertNotNull(m.aId);
@@ -117,6 +118,8 @@ public class TournamentFlowTest {
         // El resultado manual genera una ficha accesible con los mismos goles.
         Store.MatchDetail manual = Store.loadMatchDetail(opening.id);
         assertEquals("MANUAL", manual.report.mode);
+        assertEquals("MANUAL", manual.match.resultSource);
+        assertNotNull(manual.match.playedAt);
         assertEquals(manual.match.scoreA.intValue(), manual.report.total().goalsA);
         assertEquals(manual.match.scoreB.intValue(), manual.report.total().goalsB);
         assertEquals(
@@ -129,14 +132,16 @@ public class TournamentFlowTest {
                 LocalDate.now(),
                 LocalDate.now().plusDays(10),
                 BigDecimal.valueOf(180000),
-                teamIds);
+                teamIds, "INSTANT");
         assertEquals(15, Store.simulateRemaining());
         Store.State automatic = Store.load();
         assertEquals("FINALIZADO", automatic.tournament.status);
         assertNotNull(automatic.tournament.championId);
         assertEquals(15, automatic.finalized);
+        assertEquals("INSTANT", automatic.tournament.creationMode);
         for (Store.Match m : automatic.matches) {
             assertTrue(m.done());
+            assertEquals("INSTANT", m.resultSource);
             Store.MatchDetail d = Store.loadMatchDetail(m.id);
             assertNotNull(d.report);
             assertEquals("AUTOMATICA", d.report.mode);
@@ -156,7 +161,11 @@ public class TournamentFlowTest {
                 LocalDate.now().plusDays(10), new BigDecimal("350000.00"),
                 teamIds, "LIVE");
         Instant start = Instant.now().plusSeconds(2);
-        Map<String, Object> kickoff = LiveTournament.tickAt(start);
+        Store.ArenaSnapshot liveStart = Store.loadArenaSnapshot(start);
+        Map<String, Object> kickoff = liveStart.live();
+        assertEquals("LIVE", liveStart.state().tournament.creationMode);
+        assertEquals(liveStart.state().tournament.id, kickoff.get("tournamentId"));
+        assertTrue(liveStart.reports().isEmpty());
         assertEquals("LIVE", kickoff.get("mode"));
         assertEquals("PLAYING", kickoff.get("phase"));
         assertEquals(0, Store.load().finalized,
@@ -169,12 +178,20 @@ public class TournamentFlowTest {
                 () -> Store.recordScore(firstLive.id, 2, 1),
                 "No se permite registrar un resultado manual durante el vivo");
 
-        Map<String, Object> breakTime = LiveTournament.tickAt(start.plusSeconds(64));
+        Store.ArenaSnapshot paused = Store.loadArenaSnapshot(start.plusSeconds(64));
+        Map<String, Object> breakTime = paused.live();
+        assertEquals(1, paused.state().finalized);
+        assertEquals(1, paused.reports().size());
         assertEquals("BREAK", breakTime.get("phase"));
         assertEquals(1, Store.load().finalized,
                 "Solo el primer encuentro debe haberse guardado");
         // Dos espectadores consultan: no debe repetirse el resultado.
-        LiveTournament.tickAt(start.plusSeconds(64));
+        try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var a = executor.submit(() -> Store.loadArenaSnapshot(start.plusSeconds(64)));
+            var b = executor.submit(() -> Store.loadArenaSnapshot(start.plusSeconds(64)));
+            assertEquals(1, a.get().state().finalized);
+            assertEquals(1, b.get().reports().size());
+        }
         assertEquals(1, Store.load().finalized);
 
         Map<String, Object> nextGame = LiveTournament.tickAt(start.plusSeconds(85));
@@ -190,6 +207,8 @@ public class TournamentFlowTest {
         assertNotNull(liveFinished.tournament.championId);
         for (Store.Match game : liveFinished.matches) {
             assertTrue(game.done());
+            assertEquals("LIVE", game.resultSource);
+            assertNotNull(game.playedAt);
             assertNotNull(Store.loadMatchDetail(game.id).report);
         }
     }

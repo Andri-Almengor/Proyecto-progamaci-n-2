@@ -139,8 +139,9 @@ public final class ArenaDataServlet extends HttpServlet {
 
         try {
             // La petición pública adelanta los partidos cuyo reloj venció.
-            Map<String, Object> live = LiveTournament.tick();
-            Store.State state = Store.load();
+            Store.ArenaSnapshot snapshot = Store.loadArenaSnapshot(null);
+            Map<String, Object> live = snapshot.live();
+            Store.State state = snapshot.state();
             Store.User currentUser = Web.user(request);
 
             List<Object> teams = new ArrayList<>();
@@ -148,7 +149,7 @@ public final class ArenaDataServlet extends HttpServlet {
             List<Object> scorers = new ArrayList<>();
             Map<String, Map<String, Object>> scorersByKey = new HashMap<>();
 
-            int totalGoals = 0;
+            int finalizedGoals = 0, liveGoals = 0;
             int totalFouls = 0;
 
             // Los números de contacto son privados para visitantes y otros usuarios.
@@ -165,6 +166,7 @@ public final class ArenaDataServlet extends HttpServlet {
                                 "status", team.status,
                                 "owner", team.owner,
                                 "phone", mayReadPhone ? team.phone : "",
+                                "ownedByUser", currentUser != null && currentUser.id == team.ownerId,
                                 "participant", state.participantIds.contains(team.id)));
             }
 
@@ -173,6 +175,9 @@ public final class ArenaDataServlet extends HttpServlet {
                 Map<String, Object> match =
                         object(
                                 "id", game.id,
+                                "tournamentId", game.tournamentId,
+                                "resultSource", game.resultSource,
+                                "playedAt", game.playedAt == null ? null : game.playedAt.toString(),
                                 "round", game.round,
                                 "position", game.position,
                                 "aId", game.aId,
@@ -188,8 +193,8 @@ public final class ArenaDataServlet extends HttpServlet {
                                 "ready", !game.done() && game.aId != null && game.bId != null);
 
                 if (game.done()) {
-                    Store.MatchDetail detail = Store.loadMatchDetail(game.id);
-                    MatchSimulation.Report report = detail.report;
+                    if (game.scoreA != null && game.scoreB != null) finalizedGoals += game.scoreA + game.scoreB;
+                    MatchSimulation.Report report = snapshot.reports().get(game.id);
                     if (report != null) {
                         Map<String, Object> reportJson =
                                 object(
@@ -239,11 +244,11 @@ public final class ArenaDataServlet extends HttpServlet {
 
                         reportJson.put("events", events);
                         match.put("report", reportJson);
-                        totalGoals += game.scoreA + game.scoreB;
                         totalFouls += report.total().foulsA + report.total().foulsB;
                     }
                 }
-                if ("PLAYING".equals(live.get("phase"))
+                if (!game.done() && "PLAYING".equals(live.get("phase"))
+                        && Long.valueOf(game.tournamentId).equals(live.get("tournamentId"))
                         && game.id == ((Number) live.get("matchId")).longValue()) {
                     // La tabla matches conserva el resultado final en NULL
                     // hasta cerrar este partido; no se filtran goles futuros.
@@ -251,7 +256,7 @@ public final class ArenaDataServlet extends HttpServlet {
                     match.put("liveMinute", live.get("minute"));
                     match.put("scoreA", live.get("scoreA"));
                     match.put("scoreB", live.get("scoreB"));
-                    totalGoals += ((Number) live.get("scoreA")).intValue()
+                    liveGoals += ((Number) live.get("scoreA")).intValue()
                             + ((Number) live.get("scoreB")).intValue();
                     Map<?, ?> first = (Map<?, ?>) live.get("first");
                     Map<?, ?> second = (Map<?, ?>) live.get("second");
@@ -329,6 +334,10 @@ public final class ArenaDataServlet extends HttpServlet {
                                 cup.prize,
                                 "status",
                                 cup.status,
+                                "creationMode", cup.creationMode,
+                                "completedAt", state.round(4).stream().filter(Store.Match::done)
+                                        .filter(m -> m.playedAt != null).map(m -> m.playedAt.toString())
+                                        .findFirst().orElse(null),
                                 "championName",
                                 safe(cup.championName),
                                 "championId",
@@ -368,7 +377,11 @@ public final class ArenaDataServlet extends HttpServlet {
                             "totalMatches",
                             15,
                             "totalGoals",
-                            totalGoals,
+                            finalizedGoals + liveGoals,
+                            "finalizedGoals", finalizedGoals,
+                            "liveGoals", liveGoals,
+                            "participantCount", state.participantIds.size(),
+                            "registrationOpen", state.tournament == null || !"ACTIVO".equals(state.tournament.status),
                             "live",
                             live,
                             "totalFouls",
