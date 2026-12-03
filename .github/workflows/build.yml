@@ -9,6 +9,9 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: local
     services:
       mysql:
         image: mysql:8.4
@@ -48,6 +51,9 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-dependency-path: |
+            local/pom.xml
+            render/pom.xml
       - name: Initialize MySQL schema
         run: docker exec -i "${{ job.services.mysql.id }}" mysql -uroot -pci_password < database/schema/torneos.sql
       - name: Verify database installer and 20-team demo seed
@@ -264,3 +270,55 @@ jobs:
           assert data["ok"] is True, data
           assert not data["live"].get("migrationRequired"), data["live"]
           PY
+
+  verify-render:
+    name: Render Docker + sincronización entre carpetas
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Confirmar que local y render comparten el mismo código
+        run: |
+          python3 tools/sync_to_render.py --check
+          test -f local/nbproject/project.properties
+          test -f render/Dockerfile
+          test -f render/docker/entrypoint.sh
+          test -f render.yaml
+          sh -n render/docker/entrypoint.sh
+          node --check render/web/js/stitch-runtime.js
+          node --check render/web/js/arena-pitch.js
+      - name: Compilar la imagen de Render
+        run: docker build --tag bracketarena-render:ci ./render
+      - name: Rechazar inicio sin variables de base de datos
+        run: |
+          if docker run --rm bracketarena-render:ci > /tmp/render-missing-vars.txt 2>&1; then
+            echo "Render arrancó sin configurar MySQL"
+            exit 1
+          fi
+          grep -q DB_URL /tmp/render-missing-vars.txt
+      - name: Probar Tomcat en el puerto dinámico y contexto raíz
+        run: |
+          set -euo pipefail
+          docker run -d --rm --name bracketarena-render-check \
+            -p 127.0.0.1:10081:10081 \
+            -e PORT=10081 \
+            -e 'DB_URL=jdbc:mysql://db.invalid:3306/torneos?sslMode=REQUIRED' \
+            -e 'DB_USER=smoke_test' \
+            -e 'DB_PASSWORD=smoke_test_only' \
+            bracketarena-render:ci
+          trap 'docker logs bracketarena-render-check || true; docker stop bracketarena-render-check || true' EXIT
+          ready=0
+          for n in $(seq 1 75); do
+            if curl -fsS 'http://127.0.0.1:10081/app?view=login' -o /tmp/render-login.html 2>/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          test "$ready" = 1
+          grep -q 'INICIAR SESIÓN' /tmp/render-login.html
+          grep -q 'src="/js/stitch-runtime.js?v=' /tmp/render-login.html
+          curl -fsS 'http://127.0.0.1:10081/js/arena-pitch.js' -o /tmp/render-pitch.js
+          grep -q 'window.ArenaPitch' /tmp/render-pitch.js
+          curl -sS -o /dev/null -w '%{http_code}' 'http://127.0.0.1:10081/' | grep -Eq '^(200|302)$'
+          docker exec bracketarena-render-check sh -c 'grep -Fq "port=\"10081\" protocol=\"HTTP/1.1\"" /usr/local/tomcat/conf/server.xml'

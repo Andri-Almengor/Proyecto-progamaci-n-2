@@ -6,3 +6,8 @@ nbproject/private/
 *.log
 .DS_Store
 .idea/
+
+target/
+.env
+.env.*
+!.env.example
