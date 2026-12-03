@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: local
@@ -195,7 +195,14 @@ jobs:
       - name: Preparar Chromium para pruebas responsive
         run: |
           npm install --prefix "$RUNNER_TEMP/bracket-browser" playwright@1.51.1 --no-audit --no-fund
-          "$RUNNER_TEMP/bracket-browser/node_modules/.bin/playwright" install chromium
+          # Preferir Chrome preinstalado en el runner; descargar Chromium solo si no existe.
+          chrome="$(command -v google-chrome || command -v chromium || true)"
+          if [ -n "$chrome" ]; then
+            echo "ARENA_CHROMIUM_PATH=$chrome" >> "$GITHUB_ENV"
+            "$chrome" --version
+          else
+            "$RUNNER_TEMP/bracket-browser/node_modules/.bin/playwright" install chromium
+          fi
       - name: Smoke-test public match report with statistics
         run: |
           base='http://127.0.0.1:8080/BracketArena/app'
@@ -284,7 +291,7 @@ jobs:
 
   verify-render:
     name: Render PostgreSQL + Docker + torneo integral
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:17
@@ -357,7 +364,14 @@ jobs:
       - name: Preparar Chromium para pruebas responsive
         run: |
           npm install --prefix "$RUNNER_TEMP/bracket-browser" playwright@1.51.1 --no-audit --no-fund
-          "$RUNNER_TEMP/bracket-browser/node_modules/.bin/playwright" install chromium
+          # Preferir Chrome preinstalado en el runner; descargar Chromium solo si no existe.
+          chrome="$(command -v google-chrome || command -v chromium || true)"
+          if [ -n "$chrome" ]; then
+            echo "ARENA_CHROMIUM_PATH=$chrome" >> "$GITHUB_ENV"
+            "$chrome" --version
+          else
+            "$RUNNER_TEMP/bracket-browser/node_modules/.bin/playwright" install chromium
+          fi
       - name: Arranque automático con una base vacía y persistencia tras reinicio
         run: |
           set -euo pipefail

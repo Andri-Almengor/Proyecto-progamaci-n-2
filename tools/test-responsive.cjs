@@ -14,7 +14,7 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
   throw new Error("La prueba solo se permite en el servidor de CI local");
 
 (async () => {
-  const browser = await chromium.launch({headless:true});
+  const browser = await chromium.launch({headless:true, executablePath:process.env.ARENA_CHROMIUM_PATH || undefined});
   try {
     const ctx = await browser.newContext({viewport:{width:390,height:844}, reducedMotion:"reduce"});
     // Simular una conexión sin acceso a fuentes/recursos de terceros.
