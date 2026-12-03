@@ -166,6 +166,20 @@ CREATE TABLE IF NOT EXISTS tournament_live_runs (
     )
 ) ENGINE=InnoDB;
 
+-- BracketArena: modalidad y procedencia. Ejecutar como administrador MySQL.
+-- Idempotente: conserva resultados, fechas, cuentas e IDs existentes.
+USE torneos;
+SET @arena_sql = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='tournaments' AND column_name='creation_mode'),
+  'SELECT 1', 'ALTER TABLE tournaments ADD COLUMN creation_mode ENUM(''UNKNOWN'',''MANUAL'',''INSTANT'',''LIVE'') NOT NULL DEFAULT ''UNKNOWN''');
+PREPARE arena_stmt FROM @arena_sql;
+EXECUTE arena_stmt;
+DEALLOCATE PREPARE arena_stmt;
+SET @arena_sql = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='matches' AND column_name='result_source'),
+  'SELECT 1', 'ALTER TABLE matches ADD COLUMN result_source ENUM(''UNKNOWN'',''MANUAL'',''INDIVIDUAL'',''INSTANT'',''LIVE'') NOT NULL DEFAULT ''UNKNOWN''');
+PREPARE arena_stmt FROM @arena_sql;
+EXECUTE arena_stmt;
+DEALLOCATE PREPARE arena_stmt;
+
 -- BRACKET ARENA | 20 equipos de demostración, edición 2026
 -- Requisitos: MySQL 8+, database/schema/torneos.sql aplicado previamente.
 -- Ejecutar con una cuenta administradora de MySQL, NO con el usuario CRUD de la app.
@@ -250,17 +264,3 @@ SELECT id, name, status, owner_id
 FROM teams
 WHERE name IN ('Deportivo Saprissa', 'Liga Deportiva Alajuelense', 'Club Sport Herediano', 'Club Sport Cartaginés', 'Sporting FC', 'Asociación Deportiva San Carlos', 'Municipal Pérez Zeledón', 'Puntarenas FC', 'Inter San Carlos', 'Escorpiones de Belén', 'Guadalupe FC', 'Municipal Liberia', 'Santos de Guápiles', 'AD Guanacasteca', 'Municipal Grecia', 'AD Carmelita', 'Uruguay de Coronado', 'Jicaral Sercoba', 'Sarchí FC', 'Municipal Turrialba')
 ORDER BY id;
-
--- BracketArena: modalidad y procedencia. Ejecutar como administrador MySQL.
--- Idempotente: conserva resultados, fechas, cuentas e IDs existentes.
-USE torneos;
-SET @arena_sql = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='tournaments' AND column_name='creation_mode'),
-  'SELECT 1', 'ALTER TABLE tournaments ADD COLUMN creation_mode ENUM(''UNKNOWN'',''MANUAL'',''INSTANT'',''LIVE'') NOT NULL DEFAULT ''UNKNOWN''');
-PREPARE arena_stmt FROM @arena_sql;
-EXECUTE arena_stmt;
-DEALLOCATE PREPARE arena_stmt;
-SET @arena_sql = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='matches' AND column_name='result_source'),
-  'SELECT 1', 'ALTER TABLE matches ADD COLUMN result_source ENUM(''UNKNOWN'',''MANUAL'',''INDIVIDUAL'',''INSTANT'',''LIVE'') NOT NULL DEFAULT ''UNKNOWN''');
-PREPARE arena_stmt FROM @arena_sql;
-EXECUTE arena_stmt;
-DEALLOCATE PREPARE arena_stmt;

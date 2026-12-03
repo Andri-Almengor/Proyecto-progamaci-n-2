@@ -81,6 +81,10 @@ jobs:
           # La migración de modo en vivo se puede reejecutar sin borrar datos.
           mysql_root < database/migrations/upgrade_live_tournaments.sql >/dev/null
           mysql_root < database/migrations/upgrade_live_tournaments.sql >/dev/null
+          # Reaplicar modalidades sin cambiar el catálogo existente.
+          mysql_root < database/migrations/upgrade_tournament_modes.sql >/dev/null
+          mysql_root < database/migrations/upgrade_tournament_modes.sql >/dev/null
+          verify_seed
           # Validar el SQL de creación del usuario restringido en CI.
           mysql_root < database/setup/usuario_aplicacion.sql >/dev/null
           mysql_root -e "SHOW GRANTS FOR 'torneos_app'@'localhost'" >/dev/null
@@ -98,6 +102,8 @@ jobs:
           node scripts/test-stitch-selectors.cjs
           node scripts/test-mobile-bracket.cjs
           node scripts/test-pitch.cjs
+          node --check web/js/arena-home-state.js
+          node scripts/test-home-state.cjs
           test -f web/WEB-INF/views/arena/partials/header.jspf
           ! grep -R -q 'SERVIDORES ONLINE' web/WEB-INF/views/arena/
           grep -q 'arena-nav-current' web/WEB-INF/views/arena/partials/header.jspf

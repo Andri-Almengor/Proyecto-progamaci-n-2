@@ -1,0 +1,47 @@
+/* Pure home presentation model; no DOM, timers or simulated results. */
+(function(root){
+"use strict";
+function deriveHomeState(data) {
+  if (!data || data.ok === false) throw new Error("Snapshot no disponible");
+  const t=data.tournament||null, teams=Array.isArray(data.teams)?data.teams:[], raw=Array.isArray(data.matches)?data.matches:[];
+  const validMode=v=>["MANUAL","INSTANT","LIVE"].includes(v)?v:"UNKNOWN";
+  const positiveInt=v=>Number.isInteger(v)&&v>=0;
+  const idEq=(a,b)=>a!=null&&b!=null&&String(a)===String(b);
+  const matches=t?raw.filter(m=>m.tournamentId==null||idEq(m.tournamentId,t.id)):[];
+  const done=matches.filter(m=>m.done===true), finished=t?.status==="FINALIZADO";
+  const active=!!t&&!finished;
+  const participants=t?teams.filter(x=>x.participant===true):[];
+  const ready=matches.filter(m=>!m.done&&m.aId!=null&&m.bId!=null).sort((a,b)=>a.round-b.round||a.position-b.position);
+  const live=data.live||{};
+  const sameRun=active&&idEq(live.tournamentId,t.id);
+  const current=sameRun&&live.phase==="PLAYING"?ready.find(m=>idEq(m.id,live.matchId))||null:null;
+  const next=sameRun&&live.phase==="BREAK"?ready.find(m=>idEq(m.id,live.nextMatchId))||null:null;
+  const state=!t?"EMPTY":finished?"FINISHED":current?"LIVE_PLAYING":next?"LIVE_BREAK":done.length?"ACTIVE_PARTIAL":"ACTIVE_PENDING";
+  const final=matches.find(m=>m.round===4)||null;
+  const finalState=!final?"UNDEFINED":final.done?"DONE":idEq(final.id,current?.id)?"PLAYING":final.aId!=null&&final.bId!=null?"READY":"UNDEFINED";
+  const finalScores=done.filter(m=>positiveInt(m.scoreA)&&positiveInt(m.scoreB));
+  const finalizedGoals=finalScores.reduce((sum,m)=>sum+m.scoreA+m.scoreB,0);
+  const liveGoals=current&&positiveInt(live.scoreA)&&positiveInt(live.scoreB)?live.scoreA+live.scoreB:0;
+  const sources=[...new Set(done.map(m=>["MANUAL","INDIVIDUAL","INSTANT","LIVE"].includes(m.resultSource)?m.resultSource:"UNKNOWN"))];
+  const completionMode=!finished||!done.length||sources.includes("UNKNOWN")?"UNKNOWN":sources.length>1?"MIXED":sources[0];
+  const winnerId=finalState==="DONE"&&idEq(final.winnerId,t?.championId)&&(idEq(final.winnerId,final.aId)||idEq(final.winnerId,final.bId))?final.winnerId:null;
+  const runnerId=winnerId==null?null:idEq(winnerId,final.aId)?final.bId:final.aId;
+  const table=participants.map(team=>{
+    const played=finalScores.filter(m=>idEq(m.aId,team.id)||idEq(m.bId,team.id));
+    let wins=0,gf=0,ga=0,eliminatedRound=null;
+    for(const m of played){const a=idEq(m.aId,team.id);gf+=a?m.scoreA:m.scoreB;ga+=a?m.scoreB:m.scoreA;if(idEq(m.winnerId,team.id))wins++;else if(m.winnerId!=null)eliminatedRound=m.round;}
+    const teamMatches=matches.filter(m=>idEq(m.aId,team.id)||idEq(m.bId,team.id));
+    const roundReached=teamMatches.reduce((n,m)=>Math.max(n,m.round||0),1);
+    const status=idEq(team.id,winnerId)?"CHAMPION":idEq(team.id,runnerId)?"RUNNER_UP":eliminatedRound!=null?"ELIMINATED":"COMPETING";
+    return {team,played:played.length,wins,losses:played.filter(m=>m.winnerId!=null&&!idEq(m.winnerId,team.id)).length,gf,ga,difference:gf-ga,roundReached,eliminatedRound,status};
+  }).sort((a,b)=>({CHAMPION:0,RUNNER_UP:1,COMPETING:2,ELIMINATED:3}[a.status]-{CHAMPION:0,RUNNER_UP:1,COMPETING:2,ELIMINATED:3}[b.status])||b.roundReached-a.roundReached||b.wins-a.wins||b.difference-a.difference||a.team.name.localeCompare(b.team.name));
+  const results=[...done].sort((a,b)=>(Date.parse(b.playedAt||"")||0)-(Date.parse(a.playedAt||"")||0)||b.round-a.round||b.position-a.position);
+  const scorers=t&&Array.isArray(data.scorers)?data.scorers.filter(s=>positiveInt(s.goals)&&s.goals>0):[];
+  const maxGoals=scorers.reduce((n,s)=>Math.max(n,s.goals),0);
+  const liveMatch=current?{match:current,minute:Math.max(0,Math.min(90,Number(live.minute)||0)),scoreA:live.scoreA??null,scoreB:live.scoreB??null,first:live.first||null,second:live.second||null,events:(Array.isArray(live.events)?live.events:[]).filter(e=>positiveInt(e.minute)&&e.minute<=Number(live.minute))}:null;
+  const registrationOpen=!active&&data.registrationOpen!==false;
+  return {state,tournament:t,creationMode:validMode(t?.creationMode),completionMode,executionMode:current||next?"LIVE":active?"NORMAL":null,participants,participantCount:participants.length,registeredCount:teams.length,approvedCount:teams.filter(x=>x.status==="APROBADO").length,approvedTeams:teams.filter(x=>x.status==="APROBADO"),matches,finalized:done.length,totalMatches:matches.length,progress:matches.length?Math.round(done.length*100/matches.length):0,pending:matches.length-done.length,round:active?(current?.round||next?.round||matches.filter(m=>!m.done).reduce((n,m)=>Math.min(n,m.round),Infinity)):null,finalizedGoals,liveGoals,totalGoals:finalizedGoals+liveGoals,averageGoals:done.length&&finalScores.length===done.length?finalizedGoals/done.length:null,totalFouls:t&&positiveInt(data.totalFouls)?data.totalFouls:null,liveMatch,breakInfo:next?{next,remainingSeconds:positiveInt(live.remainingSeconds)?live.remainingSeconds:null}:null,upcoming:ready.filter(m=>!idEq(m.id,current?.id)),results,lastResult:results[0]||null,final,finalState,champion:participants.find(x=>idEq(x.id,winnerId))||null,runnerUp:participants.find(x=>idEq(x.id,runnerId))||null,rankings:table,scorers,topScorers:scorers.filter(s=>s.goals===maxGoals),registrationOpen,user:data.user||null,ownedTeams:teams.filter(x=>x.ownedByUser===true)};
+}
+const api={deriveHomeState};
+if(typeof module==="object"&&module.exports)module.exports=api;else root.ArenaHomeState=api;
+})(typeof globalThis!=="undefined"?globalThis:this);
