@@ -116,6 +116,40 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
         assert.equal(await page.locator(".arena-navbar [data-path='admin']").count(),0);
       }
     }
+    // Estados adicionales con snapshots controlados: mismo JSP y JS real en Chromium.
+    // Los fixtures no modifican la base ni reemplazan las pruebas de integración de arriba.
+    {
+      const teams=[{id:901,name:"Club Águila Ñ",status:"APROBADO",participant:true},{id:902,name:"Club B",status:"APROBADO",participant:true},{id:903,name:"Reserva",status:"APROBADO",participant:false}];
+      const tournament={id:900,name:"Copa de prueba",status:"ACTIVO",creationMode:"MANUAL",start:"2026-01-01",end:"2026-01-02",prize:10};
+      const game={id:911,tournamentId:900,round:1,position:1,aId:901,bId:902,aName:teams[0].name,bName:teams[1].name,done:false,scoreA:null,scoreB:null};
+      const final={...game,id:912,round:4,aId:null,bId:null,aName:"",bName:""};
+      let fixture={ok:true,tournament:null,user:null,teams,matches:[],scorers:[],live:{phase:"NONE"},registrationOpen:true,finalized:0,totalGoals:0};
+      const handler=route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(fixture)});
+      await page.route("**/arena-data",handler);
+      try{
+        await page.setViewportSize({width:390,height:844});
+        await ready("inicio");
+        const home=page.locator("#arena-home");
+        assert.equal(await home.getAttribute("data-state"),"EMPTY");
+        assert.equal(await home.locator("#arena-home-directory").isVisible(),true);
+        assert.equal(await home.locator("#arena-home-final").isVisible(),false);
+        assert.equal(await home.locator("#arena-home-results").isVisible(),false);
+        assert.equal(await home.locator('a[href*="view=admin"]').count(),0);
+        fixture={...fixture,tournament,matches:[game,final],registrationOpen:false};
+        await page.waitForFunction(()=>document.querySelector("#arena-home")?.dataset.state==="ACTIVE_PENDING",null,{timeout:15000});
+        assert.equal(await home.locator("#arena-home-upcoming").isVisible(),true);
+        assert.equal(await home.locator("#arena-home-registration a[href*='view=login']").count(),0);
+        await home.locator("#arena-home-round-filter").selectOption("4");
+        const first={...game,done:true,scoreA:2,scoreB:1,winnerId:901,resultSource:"MANUAL"};
+        fixture={...fixture,matches:[first,{...game,id:912,round:4}],finalized:1,totalGoals:3};
+        await page.waitForFunction(()=>document.querySelector("#arena-home")?.dataset.state==="ACTIVE_PARTIAL",null,{timeout:15000});
+        assert.equal(await home.locator("#arena-home-round-filter").inputValue(),"4");
+        assert.equal(await home.locator("#arena-home-final .home-team").count(),2);
+        assert.equal(await home.locator("#arena-home-final #arena-home-registration").count(),0);
+        await geometry("inicio-fixture",390);
+        assert.deepEqual(errors,[]);
+      }finally{await page.unroute("**/arena-data",handler);}
+    }
     await page.setViewportSize({width:390,height:844});
     await ready("login");
     await page.locator("#arena-auth-form input[name=email]").fill(email);
