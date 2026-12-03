@@ -1,3 +1,6 @@
 # Transmisión 2D en directo
 
 El visor público reutiliza la cancha y motor ArenaPitch del replay, por el mismo ID de partido. Inicio y Cuadro ofrecen Ver partido en vivo; el servlet de detalle ya permite consultar un partido pendiente. /arena-data conserva la autoridad: solo el minuto y eventos revelados, marcador confirmado, estadísticas parciales. No se adelanta la simulación ni se ejecutan mutaciones. La animación interpola entre minutos confirmados durante hasta 900 ms; se pausa al perder conexión o esconder la pestaña. Al finalizar se muestra el marcador definitivo, replay y ficha, y acceso al siguiente encuentro cuando comienza. Los movimientos son ilustrativos, como en el replay. No hay migración ni cambios de backend. MySQL y Render comparten archivos. Validación CI pendiente.
+
+## Corrección de CI
+Run 47203217998: ambos jobs llegaron a Chromium, pero la prueba previa intentaba enfocar `#arena-home-live-match a` después de agregar el segundo enlace. Se verifica ahora el destino de los dos enlaces por nombre accesible y se conserva la comprobación de foco durante polling. En el visor se espera explícitamente el fotograma confirmado y se comprueba identidad del campo y jugadores durante la actualización. Se amplía la validación geométrica del visor. No se omiten comprobaciones.

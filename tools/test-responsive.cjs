@@ -45,7 +45,7 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
           ".arena-nav-link", ".arena-page-heading", ".arena-create-wrap", ".arena-auth-wrap",
           ".arena-mobile-bracket", ".arena-mobile-match", ".arena-admin-tools",
           ".arena-admin-match", "#teams-registry-table", ".arena-team-card",
-          ".arena-pitch-field", ".arena-playback-controls", ".arena-match-scoreboard",
+          ".arena-pitch-field", ".arena-playback-controls", ".arena-match-scoreboard", ".live-watch-score", ".live-watch-content", ".live-watch-chronology", ".live-watch-statistics",
           ".arena-home-hero", ".arena-home-trophy", ".arena-simple-footer", "#arena-home .home-section", "#arena-home .home-match", "#arena-home .home-button"
         ];
         const width = document.documentElement.clientWidth;
@@ -192,7 +192,13 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
         assert.equal(await livePanel.locator("#home-stat-possession-a").textContent(),"60%");
         assert.equal(await livePanel.locator("#home-live-events").getByText("FUTURO").count(),0);
         assert.equal(await livePanel.locator("#home-live-events .home-event").count(),1);
-        await livePanel.locator("a").focus();
+        const liveWatchLink=livePanel.getByRole("link",{name:"Ver partido en vivo · 2D",exact:true});
+        const liveBracketLink=livePanel.getByRole("link",{name:"Seguir en el cuadro completo",exact:true});
+        assert.equal(await liveWatchLink.count(),1);
+        assert.equal(await liveBracketLink.count(),1);
+        assert.match(await liveWatchLink.getAttribute("href"),/view=partido&id=912&live=1$/);
+        assert.match(await liveBracketLink.getAttribute("href"),/view=cuadro&focusMatch=912$/);
+        await liveWatchLink.focus();
         await page.evaluate(()=>{window.__liveScoreNode=document.querySelector("#home-live-score");window.__liveLink=document.activeElement;});
         fixture={...fixture,live:{...live,minute:40,scoreA:2,remainingSeconds:34,events:[live.events[0],{minute:38,type:"GOL",side:"A",player:"Jugador 10"}]}};
         await page.waitForFunction(()=>document.querySelector("#home-live-score")?.textContent==="2 – 0",null,{timeout:12000});
@@ -510,6 +516,8 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
         assert.equal(await watch.count(),1);
         await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),watch.click()]);
         await page.locator("#arena-live-watch").waitFor({timeout:25000});
+        await page.locator("body.arena-ready").waitFor({timeout:25000});
+        await page.evaluate(()=>{window.__watchPitch=document.querySelector("#arena-pitch");window.__watchPlayer=document.querySelector(".arena-pitch-player");});
         assert.equal(await page.locator("#live-watch-minute").textContent(),"12′");
         assert.equal(await page.locator("#live-watch-score-a").textContent(),"1");
         assert.equal(await page.locator(".arena-pitch-player:visible").count(),22);
@@ -518,7 +526,9 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
         assert.equal(await page.locator("#btn-play,#btn-jump,#progress-track").count(),0);
         fixture={...fixture,live:{...fixture.live,minute:56,remainingSeconds:23}};
         await page.waitForFunction(()=>document.getElementById("live-watch-minute")?.textContent==="56′",{},{timeout:15000});
+        await page.waitForFunction(()=>document.querySelector("#arena-pitch")?.dataset.tacticalMinute==="56",null,{timeout:5000});
         assert.equal(await page.locator(".arena-pitch-player:visible").count(),21);
+        assert.equal(await page.evaluate(()=>window.__watchPitch===document.querySelector("#arena-pitch")&&window.__watchPlayer===document.querySelector(".arena-pitch-player")),true);
         assert.equal(await page.locator("#live-watch-events [data-live-event-minute]").count(),3);
         assert.equal(await page.locator('#live-watch-events [data-live-event-minute="80"]').count(),0);
         for(const width of widths){await page.setViewportSize({width,height:844});await geometry("partido-vivo",width);}
