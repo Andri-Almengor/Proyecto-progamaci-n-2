@@ -271,54 +271,130 @@ jobs:
           assert not data["live"].get("migrationRequired"), data["live"]
           PY
 
+
   verify-render:
-    name: Render Docker + sincronización entre carpetas
+    name: Render PostgreSQL + Docker + torneo integral
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: torneos
+          POSTGRES_USER: bracket_ci
+          POSTGRES_PASSWORD: ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U bracket_ci -d torneos"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=18
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Confirmar que local y render comparten el mismo código
+      - name: Comprobar que MySQL local se preserva
         run: |
           python3 tools/sync_to_render.py --check
-          test -f local/nbproject/project.properties
-          test -f render/Dockerfile
-          test -f render/docker/entrypoint.sh
-          test -f render.yaml
+          grep -q 'mysql-connector-j' local/pom.xml
+          grep -q 'org.postgresql' render/pom.xml
+          ! grep -q 'mysql-connector-j' render/pom.xml
           sh -n render/docker/entrypoint.sh
           node --check render/web/js/stitch-runtime.js
           node --check render/web/js/arena-pitch.js
-      - name: Compilar la imagen de Render
-        run: docker build --tag bracketarena-render:ci ./render
-      - name: Rechazar inicio sin variables de base de datos
-        run: |
-          if docker run --rm bracketarena-render:ci > /tmp/render-missing-vars.txt 2>&1; then
-            echo "Render arrancó sin configurar MySQL"
-            exit 1
-          fi
-          grep -q DB_URL /tmp/render-missing-vars.txt
-      - name: Probar Tomcat en el puerto dinámico y contexto raíz
+      - name: Crear tablas PostgreSQL para pruebas del torneo
         run: |
           set -euo pipefail
-          docker run -d --rm --name bracketarena-render-check \
-            -p 127.0.0.1:10081:10081 \
-            -e PORT=10081 \
-            -e 'DB_URL=jdbc:mysql://db.invalid:3306/torneos?sslMode=REQUIRED' \
-            -e 'DB_USER=smoke_test' \
-            -e 'DB_PASSWORD=smoke_test_only' \
-            bracketarena-render:ci
-          trap 'docker logs bracketarena-render-check || true; docker stop bracketarena-render-check || true' EXIT
+          service="${{ job.services.postgres.id }}"
+          docker exec -i "$service" psql -U bracket_ci -d torneos -v ON_ERROR_STOP=1 < render/web/WEB-INF/postgres-schema.sql
+          docker exec -i "$service" psql -U bracket_ci -d torneos -v ON_ERROR_STOP=1 < render/web/WEB-INF/postgres-schema.sql
+          docker exec "$service" psql -U bracket_ci -d torneos -c \
+            'INSERT INTO users(full_name,email,password_hash,role) VALUES ('"'Administrador CI','admin@torneo.local','pbkdf2_sha256$210000$x2IbTQIHnbhTkOV8I6kUug==$VbyecpPh3SlMoIB/isclwFCkWGzVxQcOweMf0odDrgQ=','ADMIN'"')'
+          tables=$(docker exec "$service" psql -U bracket_ci -d torneos -At -c \
+            "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")
+          test "$tables" = 10
+      - name: JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: render/pom.xml
+      - name: Ejecutar tests Java y torneo completo en PostgreSQL
+        env:
+          DB_HOST: 127.0.0.1
+          DB_NAME: torneos
+          DB_PORT: '5432'
+          DB_SSLMODE: disable
+          DB_USER: bracket_ci
+          DB_PASSWORD: ci_password
+          RUN_DB_TESTS: 'true'
+        run: mvn --batch-mode --no-transfer-progress -f render/pom.xml clean verify
+      - name: Construir Docker para Render
+        run: docker build -t bracketarena-postgres:ci ./render
+      - name: Rechazar arranque sin credenciales
+        run: |
+          if docker run --rm bracketarena-postgres:ci > /tmp/pg-secrets.log 2>&1; then
+            echo 'El contenedor no puede arrancar sin credenciales'
+            exit 1
+          fi
+          grep -q DB_HOST /tmp/pg-secrets.log
+      - name: Arranque automático con una base vacía y persistencia tras reinicio
+        run: |
+          set -euo pipefail
+          service="${{ job.services.postgres.id }}"
+          docker exec "$service" psql -U bracket_ci -d postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE DATABASE torneos_bootstrap"
+          docker run -d --rm --name bracket-pg-ci --network host \
+            -e PORT=10081 -e DB_HOST=127.0.0.1 -e DB_NAME=torneos_bootstrap \
+            -e DB_PORT=5432 -e DB_SSLMODE=disable -e DB_USER=bracket_ci \
+            -e DB_PASSWORD=ci_password -e ADMIN_EMAIL=admin@ci.local \
+            -e ADMIN_PASSWORD=CISecretPassword1234 -e SEED_DEMO=true \
+            bracketarena-postgres:ci
+          trap 'docker logs bracket-pg-ci || true; docker stop bracket-pg-ci || true' EXIT
           ready=0
           for n in $(seq 1 75); do
-            if curl -fsS 'http://127.0.0.1:10081/app?view=login' -o /tmp/render-login.html 2>/dev/null; then
-              ready=1
-              break
-            fi
+            if curl -fsS http://127.0.0.1:10081/health -o /tmp/pg-health 2>/dev/null; then ready=1; break; fi
             sleep 2
           done
           test "$ready" = 1
-          grep -q 'INICIAR SESIÓN' /tmp/render-login.html
-          grep -q 'src="/js/stitch-runtime.js?v=' /tmp/render-login.html
-          curl -fsS 'http://127.0.0.1:10081/js/arena-pitch.js' -o /tmp/render-pitch.js
-          grep -q 'window.ArenaPitch' /tmp/render-pitch.js
-          curl -sS -o /dev/null -w '%{http_code}' 'http://127.0.0.1:10081/' | grep -Eq '^(200|302)$'
-          docker exec bracketarena-render-check sh -c 'grep -Fq "port=\"10081\" protocol=\"HTTP/1.1\"" /usr/local/tomcat/conf/server.xml'
+          grep -q ok /tmp/pg-health
+          curl -fsS 'http://127.0.0.1:10081/arena-data' -o /tmp/pg-data.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data=json.loads(Path('/tmp/pg-data.json').read_text())
+          assert data['ok'] is True, data
+          assert len(data['teams']) == 20, len(data['teams'])
+          assert sum(t['status'] == 'APROBADO' for t in data['teams']) == 16
+          assert sum(t['status'] == 'PENDIENTE' for t in data['teams']) == 4
+          PY
+          curl -fsS -c /tmp/pg-cookies -b /tmp/pg-cookies \
+            'http://127.0.0.1:10081/app?view=login' -o /tmp/pg-login.html
+          grep -q 'INICIAR SESIÓN' /tmp/pg-login.html
+          csrf=$(grep -o 'name="csrf" value="[^"]*"' /tmp/pg-login.html | head -1 | cut -d '"' -f4)
+          test -n "$csrf"
+          curl -fsSL -c /tmp/pg-cookies -b /tmp/pg-cookies \
+            --data-urlencode "csrf=$csrf" --data-urlencode 'action=login' \
+            --data-urlencode 'email=admin@ci.local' \
+            --data-urlencode 'password=CISecretPassword1234' \
+            'http://127.0.0.1:10081/app' -o /tmp/pg-auth.html
+          grep -q Bienvenido /tmp/pg-auth.html
+          curl -fsS -b /tmp/pg-cookies 'http://127.0.0.1:10081/app?view=admin' \
+            -o /tmp/pg-admin.html
+          grep -q 'Gestor de Inscripciones y Solicitudes' /tmp/pg-admin.html
+          curl -fsS 'http://127.0.0.1:10081/js/arena-pitch.js' -o /tmp/pg-pitch.js
+          grep -q window.ArenaPitch /tmp/pg-pitch.js
+          docker stop bracket-pg-ci
+          docker run -d --rm --name bracket-pg-ci --network host \
+            -e PORT=10081 -e DB_HOST=127.0.0.1 -e DB_NAME=torneos_bootstrap \
+            -e DB_PORT=5432 -e DB_SSLMODE=disable -e DB_USER=bracket_ci \
+            -e DB_PASSWORD=ci_password -e ADMIN_EMAIL=admin@ci.local \
+            -e ADMIN_PASSWORD=CISecretPassword1234 -e SEED_DEMO=true \
+            bracketarena-postgres:ci
+          for n in $(seq 1 75); do
+            if curl -fsS http://127.0.0.1:10081/health -o /dev/null 2>/dev/null; then break; fi
+            sleep 2
+          done
+          count=$(docker exec "$service" psql -U bracket_ci -d torneos_bootstrap -At \
+            -c "SELECT COUNT(*) FROM teams")
+          test "$count" = 20
