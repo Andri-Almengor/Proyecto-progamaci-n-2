@@ -1112,9 +1112,7 @@
       card.innerHTML = `<div class="flex justify-between items-start"><span class="font-label-md text-label-md uppercase text-on-surface-variant">${summaries[i][0]}</span><span class="material-symbols-outlined text-secondary">${["verified", "scoreboard", "pending_actions", "bolt"][i]}</span></div><strong class="font-headline-lg text-headline-lg text-primary mt-3">${esc(summaries[i][1])}</strong><span class="font-body-sm text-body-sm text-on-surface-variant mt-2">${esc(summaries[i][2])}</span>`;
     });
     // Habilitamos «Nuevo torneo» solamente cuando no existe uno activo.
-    const btn = $$("button", document).find((e) =>
-      /Nuevo Torneo/i.test(e.textContent),
-    );
+    const btn = $("#arena-new-tournament");
     if (btn) {
       btn.disabled = active;
       btn.classList.toggle("opacity-50", active);
@@ -1175,7 +1173,7 @@
       if (content) {
         if (!d.tournament) {
           content.innerHTML = note(
-            "Crea un torneo con exactamente 16 equipos aprobados para poder gestionar sus encuentros.",
+            "Seleccioná 16 equipos aprobados al crear un torneo para gestionar los encuentros.",
             "AÚN NO HAY TORNEO ACTIVO",
           );
         } else {
@@ -1266,6 +1264,20 @@
       );
     }
     if (registry) {
+      const quickAdd = $("#arena-quick-add-team", registry);
+      const quickForm = $("form", quickAdd);
+      if (quickForm) {
+        $("input, button", quickForm).forEach((element) => {
+          if (element.type !== "hidden") element.disabled = active;
+        });
+        quickForm.setAttribute("aria-disabled", String(active));
+      }
+      if (location.hash === "#arena-quick-add-team" && quickAdd && !active) {
+        quickAdd.open = true;
+        window.requestAnimationFrame?.(() => quickAdd.scrollIntoView({
+          behavior: "smooth", block: "start",
+        }));
+      }
       const table = $("#teams-registry-table");
       const tbody = $("tbody", table);
       if (tbody) {
