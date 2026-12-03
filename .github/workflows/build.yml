@@ -139,7 +139,7 @@ jobs:
           DB_USER: root
           DB_PASSWORD: ci_password
           RUN_DB_TESTS: 'true'
-        run: bash ../tools/ci-verify-mysql.sh
+        run: bash ../tools/ci-verify.sh local
       - name: Check WAR
         run: test -f target/BracketArena.war
       - name: Deploy WAR and smoke-test JSP in Tomcat 11
@@ -412,7 +412,7 @@ jobs:
           DB_USER: bracket_ci
           DB_PASSWORD: ci_password
           RUN_DB_TESTS: 'true'
-        run: mvn --batch-mode --no-transfer-progress -f render/pom.xml clean verify
+        run: bash tools/ci-verify.sh render
       - name: Construir Docker para Render
         run: docker build -t bracketarena-postgres:ci ./render
       - name: Rechazar arranque sin credenciales
