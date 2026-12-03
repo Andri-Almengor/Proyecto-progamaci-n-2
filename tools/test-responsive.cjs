@@ -422,6 +422,15 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
       assert.equal(await page.locator("#score-home").textContent(),String(final.scoreA));
       assert.equal(await page.locator("#score-away").textContent(),String(final.scoreB));
     }
+    const coveredReports=payload.matches.filter(m=>m.done&&m.report?.disciplineRecorded);
+    if(payload.tournament?.status==="FINALIZADO"&&coveredReports.length){
+      const events=coveredReports.flatMap(m=>m.report.events||[]);
+      assert.equal(payload.discipline.yellow,events.filter(e=>e.type==="AMARILLA").length);
+      assert.equal(payload.discipline.red,events.filter(e=>e.type==="ROJA").length);
+      assert.equal(payload.discipline.covered,coveredReports.length);
+      await ready("cuadro");
+      assert.equal(await page.locator('[data-summary="cards"]').textContent(),String(payload.discipline.yellow+payload.discipline.red));
+    }
     const match = payload.matches.find(m=>m.done);
     assert.ok(match,"No hay partido de prueba finalizado");
     for (const width of widths) {

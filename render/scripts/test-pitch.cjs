@@ -118,3 +118,25 @@ replay.update(90, 1);
 assert.equal(field.dataset.tacticalMinute, "90");
 assert.equal(title.textContent, "ESTADO: FINAL DEL PARTIDO");
 console.log("OK: replay realista, pases, presión, disparos, goles reales y control de minutos.");
+
+const disciplineField=node();
+disciplineField.querySelector=()=>null;
+const disciplinaryReplay=API.create(disciplineField,{id:12,home:"Águilas",away:"Ñandú",events:[
+  {type:"AMARILLA",side:"A",minute:12,player:"Jugador #4"},
+  {type:"ROJA",side:"B",minute:56,player:"Jugador #5"}
+]});
+const allPlayers=disciplineField.children[0].children;
+disciplinaryReplay.update(11,1);
+assert.equal(allPlayers.filter(p=>!p.hidden).length,22);
+assert.ok(allPlayers.every(p=>!p.dataset.card));
+disciplinaryReplay.update(12,1);
+assert.equal(allPlayers.filter(p=>p.dataset.card==="AMARILLA").length,1);
+assert.match(disciplineField.children[2].textContent,/TARJETA AMARILLA/);
+disciplinaryReplay.update(56,1);
+assert.equal(allPlayers.filter(p=>!p.hidden).length,21);
+assert.equal(allPlayers.find(p=>p.dataset.card==="ROJA").dataset.team,"B");
+assert.match(disciplineField.children[2].textContent,/TARJETA ROJA/);
+disciplinaryReplay.update(0,1);
+assert.equal(allPlayers.filter(p=>!p.hidden).length,22);
+assert.ok(allPlayers.every(p=>!p.dataset.card));
+console.log("OK: tarjetas, expulsión y retroceso del replay.");

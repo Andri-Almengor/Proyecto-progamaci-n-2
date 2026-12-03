@@ -227,6 +227,16 @@ public class TournamentFlowTest {
         assertFalse(breakTime.containsKey("events"));
         MatchSimulation.Report persisted = paused.reports().get(firstLive.id);
         assertNotNull(persisted);
+        assertTrue(persisted.disciplineRecorded);
+        assertEquals(Boolean.TRUE, midLive.get("disciplineRecorded"));
+        for (String side : java.util.List.of("A", "B")) {
+            for (String type : java.util.List.of("AMARILLA", "ROJA")) {
+                String key = ("AMARILLA".equals(type) ? "yellow" : "red") + side;
+                int revealed = ((Number) ((Map<?, ?>) midLive.get("first")).get(key)).intValue()
+                        + ((Number) ((Map<?, ?>) midLive.get("second")).get(key)).intValue();
+                assertEquals(MatchSimulation.countCards(persisted.events, 0, side, type, minute), revealed);
+            }
+        }
         assertEquals(persisted.events.stream().filter(event -> event.minute <= minute).count(), shownEvents.size());
         for (Object item : shownEvents) {
             Map<?, ?> event = (Map<?, ?>) item;

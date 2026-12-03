@@ -89,6 +89,16 @@ jobs:
           INSERT INTO matches(tournament_id,round_no,match_no,team_a_id,team_b_id,score_a,score_b,winner_id,status,played_at)
           VALUES (@t,4,1,@a,@b,3,1,@a,'FINALIZADO','2025-01-02 12:00:00');
           SQL
+          mysql_root torneos <<'SQL'
+          ALTER TABLE match_simulations DROP COLUMN discipline_recorded;
+          ALTER TABLE match_events MODIFY COLUMN event_type ENUM('GOL','CAMBIO') NOT NULL;
+          INSERT INTO match_simulations(match_id,mode) SELECT id,'MANUAL' FROM matches;
+          INSERT INTO match_events(match_id,minute_no,event_type,team_side,player_name)
+          SELECT id,10,'GOL','A','Jugador #7' FROM matches;
+          SQL
+          mysql_root < database/migrations/upgrade_discipline.sql >/dev/null
+          mysql_root < database/migrations/upgrade_discipline.sql >/dev/null
+          test "$(mysql_root -N torneos -e "SELECT CONCAT(s.discipline_recorded,':',e.event_type,':',e.minute_no) FROM match_simulations s JOIN match_events e ON e.match_id=s.match_id")" = "0:GOL:10"
           before=$(mysql_root -N torneos -e "SELECT CONCAT(id,':',password_hash) FROM users ORDER BY id")
           mysql_root < database/migrations/upgrade_tournament_modes.sql >/dev/null
           mysql_root < database/migrations/upgrade_tournament_modes.sql >/dev/null
@@ -263,7 +273,7 @@ jobs:
           grep -q 'Estadísticas Finales' /tmp/partido-report.html
           grep -q 'id="arena-pitch"' /tmp/partido-report.html
           grep -q 'id="arena-event-markers"' /tmp/partido-report.html
-          grep -q 'arena-pitch.js?v=2026-12-03-responsive-r9' /tmp/partido-report.html
+          grep -q 'arena-pitch.js?v=2026-12-03-discipline-r1' /tmp/partido-report.html
           ARENA_TEST_URL=http://127.0.0.1:8080/BracketArena \
           ARENA_TEST_EMAIL=admin@torneo.local ARENA_TEST_PASSWORD='AdminExamen2026!' \
           PLAYWRIGHT_MODULE="$RUNNER_TEMP/bracket-browser/node_modules/playwright" \
@@ -392,11 +402,20 @@ jobs:
           SELECT t.id,4,1,a.id,b.id,3,1,a.id,'FINALIZADO','2025-01-02 12:00:00'
           FROM tournaments t CROSS JOIN teams a CROSS JOIN teams b WHERE a.name='A' AND b.name='B';
           SQL
+          pg <<'SQL'
+          ALTER TABLE match_simulations DROP COLUMN discipline_recorded;
+          ALTER TABLE match_events DROP CONSTRAINT match_events_event_type_check;
+          ALTER TABLE match_events ADD CONSTRAINT match_events_event_type_check CHECK (event_type IN ('GOL','CAMBIO'));
+          INSERT INTO match_simulations(match_id,mode) SELECT id,'MANUAL' FROM matches;
+          INSERT INTO match_events(match_id,minute_no,event_type,team_side,player_name)
+          SELECT id,10,'GOL','A','Jugador #7' FROM matches;
+          SQL
           before=$(pg -Atc "SELECT id || ':' || password_hash FROM users ORDER BY id")
           pg < render/web/WEB-INF/postgres-schema.sql >/dev/null
           pg < render/web/WEB-INF/postgres-schema.sql >/dev/null
           after=$(pg -Atc "SELECT id || ':' || password_hash FROM users ORDER BY id")
           test "$before" = "$after"
+          test "$(pg -Atc "SELECT s.discipline_recorded::text || ':' || e.event_type || ':' || e.minute_no FROM match_simulations s JOIN match_events e ON e.match_id=s.match_id")" = "false:GOL:10"
           test "$(pg -Atc "SELECT t.creation_mode || ':' || m.result_source || ':' || m.score_a || ':' || m.score_b FROM tournaments t JOIN matches m ON m.tournament_id=t.id")" = "UNKNOWN:UNKNOWN:3:1"
       - name: JDK 21
         uses: actions/setup-java@v4

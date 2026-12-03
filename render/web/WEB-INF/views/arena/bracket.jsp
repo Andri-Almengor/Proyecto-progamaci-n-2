@@ -520,7 +520,7 @@
 </div>
 <div class="mt-1 flex items-center justify-between text-[10px] text-on-surface-variant font-label-sm">
 <span class="flex items-center gap-1 text-secondary"><span class="material-symbols-outlined text-[12px]">analytics</span> Ver Detalle</span>
-<span class="text-secondary font-bold">DISCIPLINA</span>
+<span class="text-secondary font-bold"></span>
 </div>
 </div>
 <!-- Match OCT-R3 -->
