@@ -45,7 +45,7 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
           ".arena-mobile-bracket", ".arena-mobile-match", ".arena-admin-tools",
           ".arena-admin-match", "#teams-registry-table", ".arena-team-card",
           ".arena-pitch-field", ".arena-playback-controls", ".arena-match-scoreboard",
-          ".arena-home-hero", ".arena-home-trophy", ".arena-simple-footer"
+          ".arena-home-hero", ".arena-home-trophy", ".arena-simple-footer", "#arena-home .home-section", "#arena-home .home-match", "#arena-home .home-button"
         ];
         const width = document.documentElement.clientWidth;
         return Array.from(document.querySelectorAll(selectors.join(","))).filter(visible)
@@ -62,6 +62,30 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
       await page.setViewportSize({width,height:width<600?844:900});
       await ready(view);
       if (selector) await page.locator(selector).first().waitFor({state:"visible",timeout:8000});
+      if (view === "inicio") {
+        const payload=await data(), home=page.locator("#arena-home");
+        assert.equal(await home.locator("#arena-home-hero h1").count(),1);
+        assert.equal(await home.locator("#arena-home-results").isVisible(),!!payload.tournament);
+        assert.equal(await home.locator("#arena-home-registration").isVisible(),true);
+        assert.equal(await home.getByText("CUENTA REGRESIVA:",{exact:true}).count(),0);
+        assert.equal(await home.locator("#arena-home-final #arena-home-registration").count(),0);
+        if(payload.tournament?.status==="FINALIZADO"){
+          assert.equal(await home.getAttribute("data-state"),"FINISHED");
+          assert.equal(await home.locator("#arena-home-live-match").isVisible(),false);
+          assert.equal(await home.locator("#arena-home-break").isVisible(),false);
+          assert.equal(await home.locator("#arena-home-final").isVisible(),true);
+          const final=payload.matches.find(m=>m.round===4);
+          assert.equal(await home.locator("#arena-home-final .home-team").count(),2);
+          assert.ok((await home.locator("#arena-home-final").textContent()).includes(final.aName));
+          assert.ok((await home.locator("#arena-home-final").textContent()).includes(final.bName));
+          await home.locator("#arena-home-round-filter").selectOption("4");
+          assert.equal(await home.locator("#arena-home-result-list [data-home-match-id]").count(),1);
+          assert.equal(await home.locator("#arena-home-result-list [data-home-match-id]").getAttribute("data-home-match-id"),String(final.id));
+        } else if(!payload.tournament){
+          assert.equal(await home.getAttribute("data-state"),"EMPTY");
+          assert.equal(await home.locator("#arena-home-final").isVisible(),false);
+        }
+      }
       if (view === "cuadro") {
         const payload = await data();
         const summary = page.locator("#arena-bracket-summary");
