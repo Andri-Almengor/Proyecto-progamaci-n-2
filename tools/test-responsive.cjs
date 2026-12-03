@@ -30,6 +30,8 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
     async function ready(view) {
       await page.goto(base + "/app?view=" + view,{waitUntil:"domcontentloaded"});
       await page.locator("body.arena-ready").waitFor({timeout:25000});
+      await page.locator("main").waitFor({state:"visible",timeout:8000});
+      await page.locator("#arena-skeleton").waitFor({state:"detached",timeout:8000});
       assert.equal(await page.getByText("NO SE PUDIERON CARGAR LOS DATOS DEL TORNEO",{exact:true}).count(),0,
         "Error de renderizado en " + view);
       assert.deepEqual(errors, [], "Excepciones JavaScript en " + view);
@@ -59,7 +61,7 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
     async function check(view,width,selector) {
       await page.setViewportSize({width,height:width<600?844:900});
       await ready(view);
-      if (selector) assert.ok(await page.locator(selector).first().isVisible(),"No se ve " + selector + " en " + view);
+      if (selector) await page.locator(selector).first().waitFor({state:"visible",timeout:8000});
       if (view === "cuadro") {
         const payload = await data();
         const summary = page.locator("#arena-bracket-summary");
