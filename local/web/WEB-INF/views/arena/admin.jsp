@@ -8,7 +8,7 @@
 <!DOCTYPE html>
 
 <html class="light" lang="es"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_standard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@600;700&amp;display=optional" rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'"/>
-<style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><link href="<%=request.getContextPath()%>/css/stitch.css?v=2026-12-03-admin-port-r8" rel="stylesheet"/><link href="<%=request.getContextPath()%>/css/stitch-bridge.css?v=2026-12-03-admin-port-r8" rel="stylesheet"/></head><body class="bg-background font-body-md text-body-md text-on-surface antialiased arena-loading" data-arena-page="admin"><div aria-busy="true" aria-label="Cargando datos del torneo" id="arena-skeleton">
+<style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}</style><link href="<%=request.getContextPath()%>/css/stitch.css?v=2026-12-03-responsive-r9" rel="stylesheet"/><link href="<%=request.getContextPath()%>/css/stitch-bridge.css?v=2026-12-03-responsive-r9" rel="stylesheet"/></head><body class="bg-background font-body-md text-body-md text-on-surface antialiased arena-loading" data-arena-page="admin"><div aria-busy="true" aria-label="Cargando datos del torneo" id="arena-skeleton">
 <div class="ske-nav"><div class="ske-block" style="width:160px;height:28px"></div><div class="ske-block" style="width:300px;height:16px"></div><div class="ske-block" style="width:120px;height:25px"></div></div>
 <div class="ske-hero"><div><div class="ske-block" style="width:110px;height:14px"></div><div class="ske-block" style="width:80%;height:52px"></div><div class="ske-block" style="width:66%;height:18px"></div><div class="ske-block" style="width:73%;height:18px"></div><div class="ske-block" style="width:45%;height:35px"></div></div><div class="ske-block ske-cover"></div></div>
 <div class="ske-cards"><div class="ske-block"></div><div class="ske-block"></div><div class="ske-block"></div><div class="ske-block"></div></div>
@@ -17,7 +17,7 @@
 </div><noscript><p style="padding:2rem;background:#fef3c7;color:#111">La interfaz necesita JavaScript para consultar los datos del torneo. Activá JavaScript para continuar.</p></noscript><%@ include file="partials/header.jspf" %><main class="w-full pt-28 bg-background min-h-screen" data-arena-main=""><% if (request.getAttribute("flash") != null) { %><div class="arena-flash <%= "error".equals(request.getAttribute("flashKind")) ? "error" : "" %>" role="status"><%=com.torneo.Web.esc(String.valueOf(request.getAttribute("flash")))%></div><% } %><div class="flex flex-col w-full">
 
 <div class="arena-page-heading arena-admin-page-heading">
-  <div class="arena-page-heading-copy"><span class="arena-page-eyebrow">PANEL DE CONTROL</span><h1>Administración</h1></div>
+  <div class="arena-page-heading-copy"><h1>Administración</h1></div>
   <div class="arena-admin-toolbar-actions">
     <span class="arena-tournament-status"><span class="material-symbols-outlined">lock</span><span>Cuadro Bloqueado (16/16 Seeds)</span></span>
     <button id="arena-new-tournament" class="arena-action-secondary" type="button" disabled>
@@ -97,14 +97,14 @@
 </section>
 
 <section class="arena-tournament-controls bg-primary text-on-primary p-space-md rounded shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-space-md" data-original-section="1">
-  <h2 class="arena-control-title">Estructura del cuadro</h2>
+  <h2 class="arena-control-title">Simulación</h2>
   <button class="arena-action arena-simulate-all" id="open-batch-sim-modal" type="button">Simular todos los partidos pendientes</button>
 </section>
 <!-- 4. GESTOR DE MARCADORES Y PARTIDOS (OCTAVOS, CUARTOS, SEMIFINALES, FINAL) -->
 <section class="flex flex-col gap-space-md" data-original-section="2">
 <div class="flex flex-col md:flex-row md:items-end justify-between gap-space-sm">
 <div>
-<span class="font-label-sm text-label-sm uppercase tracking-widest text-secondary">Control Operativo</span>
+
 <h2 class="font-headline-lg text-headline-lg uppercase text-primary">Gestor de Marcadores y Partidos</h2>
 </div>
 <!-- Filter tabs for tournament bracket stages -->
@@ -114,11 +114,11 @@
 <button class="stage-btn text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm uppercase px-space-md py-1.5 rounded transition-all" onclick="filterStage('cuartos')" type="button">Cuartos (4)</button>
 <button class="stage-btn text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm uppercase px-space-md py-1.5 rounded transition-all relative" onclick="filterStage('semis')" type="button">
             Semis (2)
-            <span class="w-1.5 h-1.5 rounded-full bg-secondary absolute top-1 right-1"></span>
+            
 </button>
 <button class="stage-btn text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm uppercase px-space-md py-1.5 rounded transition-all relative" onclick="filterStage('final')" type="button">
             Final (1)
-            <span class="w-1.5 h-1.5 rounded-full bg-secondary absolute top-1 right-1"></span>
+            
 </button>
 </div>
 </div>
@@ -438,15 +438,13 @@
 <section class="flex flex-col gap-space-md" data-original-section="3">
 <div class="flex flex-col md:flex-row md:items-end justify-between gap-space-sm">
 <div>
-<span class="font-label-sm text-label-sm uppercase tracking-widest text-secondary">Base de Datos de Clubes</span>
+
 <h2 class="font-headline-lg text-headline-lg uppercase text-primary">Gestor de Inscripciones y Solicitudes</h2>
 </div>
-<div class="flex items-center gap-space-xs">
-<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Filtrar por:</span>
-<span class="bg-surface text-primary px-2.5 py-1 rounded font-label-sm text-label-sm shadow-sm cursor-pointer font-bold">Todos (19)</span>
-<span class="text-on-surface-variant hover:text-primary px-2 py-1 rounded font-label-sm text-label-sm cursor-pointer">Pendientes (1)</span>
-<span class="text-on-surface-variant hover:text-primary px-2 py-1 rounded font-label-sm text-label-sm cursor-pointer">Rechazados (2)</span>
-</div>
+<div class="arena-registry-filters" aria-label="Filtrar clubes">
+     <label class="arena-registry-search">Buscar club<input type="search" id="arena-registry-search" placeholder="Nombre del club"/></label>
+     <label>Estado<select id="arena-registry-status"><option value="">Todos</option><option value="APROBADO">Aprobados</option><option value="PENDIENTE">Pendientes</option><option value="RECHAZADO">Rechazados</option></select></label>
+   </div>
 </div>
 
 <div class="arena-admin-tools">
@@ -460,7 +458,7 @@
       <label>Escudo (URL opcional)<input name="shield" maxlength="1024" type="url" placeholder="https://..."/></label>
       <label class="arena-quick-approval"><input type="checkbox" name="approved" checked/> Habilitar para el próximo torneo</label>
       <button class="arena-action" type="submit">Guardar equipo</button>
-      <p>Podés agregar tantos clubes como necesités; en el torneo elegís 16.</p>
+      
     </form>
   </details>
   <details id="arena-admin-profile" class="arena-admin-details">
@@ -643,4 +641,4 @@
 </div>
 <!-- Client-side Interactive Logic -->
 
-</div></main><footer class="w-full bg-surface-container-low py-space-xl mt-space-xl"><div class="w-full px-margin flex flex-col md:flex-row items-center justify-between gap-space-md"><div class="flex items-center gap-space-sm"><div class="w-6 h-6 rounded bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-secondary text-[14px]">emoji_events</span></div><span class="font-headline-md text-headline-md uppercase text-on-surface">BRACKET ARENA</span></div><div class="font-body-sm text-body-sm text-on-surface-variant text-center">© 2026 Bracket Arena Technologies. Sistema Profesional de Gestión de Torneos Eliminatorios.</div><div class="flex items-center gap-space-md font-label-sm text-label-sm text-on-surface-variant uppercase"><a class="hover:text-on-surface transition-colors" href="#">Reglamento</a><a class="hover:text-on-surface transition-colors" href="#">Soporte</a><a class="hover:text-on-surface transition-colors" href="#">API Torneo</a></div></div></footer><script>window.ARENA_BASE = '<%=request.getContextPath()%>';</script><script defer src="<%=request.getContextPath()%>/js/arena-icons.js?v=2026-12-03-admin-port-r8"></script><script defer="" src="<%=request.getContextPath()%>/js/stitch-runtime.js?v=2026-12-03-admin-port-r8"></script></body></html>
+</div></main><footer class="arena-simple-footer"><span>BracketArena</span><small>Proyecto académico · Simulación de torneos</small></footer><script>window.ARENA_BASE = '<%=request.getContextPath()%>';</script><script defer src="<%=request.getContextPath()%>/js/arena-icons.js?v=2026-12-03-responsive-r9"></script><script defer="" src="<%=request.getContextPath()%>/js/stitch-runtime.js?v=2026-12-03-responsive-r9"></script></body></html>

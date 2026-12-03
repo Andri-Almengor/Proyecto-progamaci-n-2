@@ -169,12 +169,12 @@
       const ps = $$("p", hero);
       if (ps[0])
         ps[0].textContent = t
-          ? "TORNEO " + t.status + " · TEMPORADA 2026"
+          ? "TORNEO " + t.status"
           : "TEMPORADA 2026 · PRÓXIMA EDICIÓN";
       if (ps[1])
         ps[1].textContent = t
-          ? `Torneo de eliminación directa entre 16 equipos. ${d.finalized} de 15 encuentros disputados. Consultá los resultados y el avance de las llaves.`
-          : "Cuando se cree el primer torneo, aquí aparecerán los equipos participantes, la ruta hacia la final y todas las estadísticas.";
+          ? "Eliminación directa · 16 equipos · 4 rondas."
+          : "Los equipos y resultados aparecerán al iniciar el torneo.";
       const links = $$("a", hero);
       if (links[0]) links[0].href = go("cuadro");
       if (links[1]) links[1].href = "#resultados-recientes";
@@ -521,7 +521,7 @@
 
   function focusBracketOnDesktop(d) {
     if (desktopFocusHandled || !d?.tournament ||
-        window.matchMedia?.("(max-width: 767px)").matches) return;
+        window.matchMedia?.("(max-width: 1399px)").matches) return;
     const id = Number(new URLSearchParams(location.search).get("focusMatch"));
     if (!id || !d.matches.some((m) => m.id === id)) return;
     const card = $('[data-real-match-id="' + id + '"]', $("#bracket-stage"));
@@ -708,7 +708,7 @@
         ?.focus?.({ preventScroll: true });
     }
     if (focus && !mobileFocusHandled &&
-        window.matchMedia?.("(max-width: 767px)").matches && !query) {
+        window.matchMedia?.("(max-width: 1399px)").matches && !query) {
       const target = mobile.querySelector?.('[data-mobile-match="' + focus.id + '"]');
       if (target) {
         mobileFocusHandled = true;
@@ -1089,8 +1089,8 @@
     const summaries = [
       [
         "Inscripción Oficial",
-        `${d.approved} clubes disponibles`,
-        `${d.approved} equipos aprobados`,
+        String(d.approved),
+        "Clubes habilitados",
       ],
       [
         "Partidos Disputados",
@@ -1280,21 +1280,37 @@
       }
       const table = $("#teams-registry-table");
       const tbody = $("tbody", table);
+      const registrySearch = $("#arena-registry-search", registry);
+      const registryStatus = $("#arena-registry-status", registry);
+      const normalizeClub = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+      const filterRegistry = () => {
+        if (!tbody) return;
+        const query = normalizeClub(registrySearch?.value);
+        const status = registryStatus?.value || "";
+        $$("[data-team-row]", tbody).forEach((row) => {
+          row.hidden = !!((status && row.dataset.teamRow !== status) ||
+            (query && !normalizeClub(row.dataset.teamName).includes(query)));
+        });
+      };
+      if (registrySearch) registrySearch.oninput = filterRegistry;
+      if (registryStatus) registryStatus.onchange = filterRegistry;
+
       if (tbody) {
         tbody.innerHTML = d.teams.length
           ? d.teams
               .map(
                 (
                   team,
-                ) => `<tr class="hover:bg-surface-container-low transition-colors" data-team-row="${esc(team.status)}">
+                ) => `<tr class="hover:bg-surface-container-low transition-colors" data-team-row="${esc(team.status)}" data-team-name="${esc(team.name)}">
       <td class="p-space-md"><div class="flex items-center gap-space-sm"><div class="arena-mini-crest">${esc(short(team.name))}</div><div class="font-title-sm text-title-sm">${esc(team.name)}</div></div></td>
-      <td class="p-space-md text-on-surface-variant">${esc(team.owner)}</td>
-      <td class="p-space-md">${esc(team.phone)}</td>
-      <td class="p-space-md"><span class="status-badge font-label-sm text-label-sm uppercase bg-surface-container-high px-2 py-1">${esc(team.status)}</span></td>
-      <td class="p-space-md text-right">${active ? '<span class="text-on-surface-variant">Torneo en curso</span>' : `<form action="${base}/app" method="post" class="arena-status-actions"><input type="hidden" name="csrf" value="${esc(d.csrf)}"><input type="hidden" name="teamId" value="${team.id}">${team.status !== "APROBADO" ? '<button type="submit" name="action" value="team.approve">Aprobar</button>' : '<button type="submit" name="action" value="team.reject">Retirar aprobación</button>'}${team.status === "PENDIENTE" ? '<button type="submit" name="action" value="team.reject">Rechazar</button>' : ""}</form>`}</td></tr>`,
+      <td class="p-space-md text-on-surface-variant" data-label="Responsable">${esc(team.owner)}</td>
+      <td class="p-space-md" data-label="Teléfono">${esc(team.phone)}</td>
+      <td class="p-space-md" data-label="Estado"><span class="status-badge font-label-sm text-label-sm uppercase bg-surface-container-high px-2 py-1">${esc(team.status)}</span></td>
+      <td class="p-space-md text-right" data-label="Acciones">${active ? '<span class="text-on-surface-variant">Torneo en curso</span>' : `<form action="${base}/app" method="post" class="arena-status-actions"><input type="hidden" name="csrf" value="${esc(d.csrf)}"><input type="hidden" name="teamId" value="${team.id}">${team.status !== "APROBADO" ? '<button type="submit" name="action" value="team.approve">Aprobar</button>' : '<button type="submit" name="action" value="team.reject">Retirar aprobación</button>'}${team.status === "PENDIENTE" ? '<button type="submit" name="action" value="team.reject">Rechazar</button>' : ""}</form>`}</td></tr>`,
               )
               .join("")
           : `<tr><td colspan="5">${note("No hay equipos inscritos en esta edición.", "SIN EQUIPOS REGISTRADOS")}</td></tr>`;
+        filterRegistry();
       }
     }
   }

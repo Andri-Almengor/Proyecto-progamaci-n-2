@@ -8,7 +8,7 @@
 <!DOCTYPE html>
 
 <html class="light" lang="es"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_standard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@600;700&amp;display=optional" rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'"/>
-<style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><link href="<%=request.getContextPath()%>/css/stitch.css?v=2026-12-03-admin-port-r8" rel="stylesheet"/><link href="<%=request.getContextPath()%>/css/stitch-bridge.css?v=2026-12-03-admin-port-r8" rel="stylesheet"/></head><body class="bg-background font-body-md text-body-md text-on-surface antialiased arena-loading" data-arena-page="match"><div aria-busy="true" aria-label="Cargando datos del torneo" id="arena-skeleton">
+<style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}</style><link href="<%=request.getContextPath()%>/css/stitch.css?v=2026-12-03-responsive-r9" rel="stylesheet"/><link href="<%=request.getContextPath()%>/css/stitch-bridge.css?v=2026-12-03-responsive-r9" rel="stylesheet"/></head><body class="bg-background font-body-md text-body-md text-on-surface antialiased arena-loading" data-arena-page="match"><div aria-busy="true" aria-label="Cargando datos del torneo" id="arena-skeleton">
 <div class="ske-nav"><div class="ske-block" style="width:160px;height:28px"></div><div class="ske-block" style="width:300px;height:16px"></div><div class="ske-block" style="width:120px;height:25px"></div></div>
 <div class="ske-hero"><div><div class="ske-block" style="width:110px;height:14px"></div><div class="ske-block" style="width:80%;height:52px"></div><div class="ske-block" style="width:66%;height:18px"></div><div class="ske-block" style="width:73%;height:18px"></div><div class="ske-block" style="width:45%;height:35px"></div></div><div class="ske-block ske-cover"></div></div>
 <div class="ske-cards"><div class="ske-block"></div><div class="ske-block"></div><div class="ske-block"></div><div class="ske-block"></div></div>
@@ -37,7 +37,7 @@
 </div>
 </div>
 <!-- Teams Matchup Scoreboard -->
-<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-md items-center py-space-sm">
+<div class="arena-match-scoreboard grid grid-cols-1 lg:grid-cols-12 gap-space-md items-center py-space-sm">
 <!-- Team Local: Deportivo Saprissa -->
 <div class="lg:col-span-5 flex items-center justify-between lg:justify-end gap-space-md">
 <div class="text-left lg:text-right">
@@ -99,7 +99,7 @@
 <!-- Left: 2D Tactical Field & Simulation Engine (xl:col-span-8) -->
 <div class="xl:col-span-8 bg-surface rounded-xl shadow-sm p-space-md flex flex-col gap-space-md">
 <!-- Control Header & Playback Strip -->
-<div class="flex flex-wrap items-center justify-between gap-space-sm bg-surface-container-low p-space-sm rounded-lg">
+<div class="arena-playback-controls flex flex-wrap items-center justify-between gap-space-sm bg-surface-container-low p-space-sm rounded-lg">
 <div class="flex items-center gap-space-xs">
 <button class="px-space-md py-space-xs rounded bg-primary text-on-primary font-label-md text-label-md uppercase flex items-center gap-1 hover:bg-primary-container transition-all active:scale-95 shadow-sm" id="btn-play" type="button" aria-label="Reproducir el partido">
 <span class="material-symbols-outlined text-[16px]">play_arrow</span>
@@ -126,7 +126,7 @@
 </div>
 <!-- Scrubber Bar with Match Milestones -->
 <div class="relative pt-4 pb-2 px-space-xs bg-surface-container-lowest rounded-lg">
-<div class="flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm mb-1.5">
+<div class="arena-replay-clock flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm mb-1.5">
 <div class="flex items-center gap-2">
 <span class="w-2.5 h-2.5 rounded-full bg-secondary animate-ping"></span>
 <span class="font-headline-md text-headline-md text-on-surface tracking-tight" id="clock-display">00:00</span>
@@ -315,7 +315,7 @@
 <!-- Section Header & Filter Tabs -->
 <div class="flex flex-col md:flex-row md:items-center justify-between gap-space-md pb-space-sm bg-surface-container-low p-space-sm rounded-lg">
 <div>
-<h2 class="font-headline-md text-headline-md uppercase text-on-surface tracking-tight">Análisis Estadístico Profundo</h2>
+<h2 class="font-headline-md text-headline-md uppercase text-on-surface tracking-tight">Estadísticas del partido</h2>
 <div class="font-body-sm text-body-sm text-on-surface-variant">Métricas oficiales del compromiso validadas por sensor de rendimiento</div>
 </div>
 <!-- Period Switcher Tabs -->
@@ -439,11 +439,9 @@
 <span class="material-symbols-outlined text-[16px] text-secondary">info</span>
 <span>Estadísticas y eventos simulados con fines demostrativos.</span>
 </div>
-<div class="font-label-sm text-label-sm uppercase tracking-widest text-on-surface-variant">
-        MOTOR TOURNAMENT MONOLITH v2.4 • LATENCIA: 18ms
-      </div>
+
 </div>
 </footer>
 </div>
 <!-- Simulation Script Logic -->
-</main><footer class="w-full bg-surface-container-low py-space-xl mt-space-xl"><div class="w-full px-margin flex flex-col md:flex-row items-center justify-between gap-space-md"><div class="flex items-center gap-space-sm"><div class="w-6 h-6 rounded bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-secondary text-[14px]">emoji_events</span></div><span class="font-headline-md text-headline-md uppercase text-on-surface">BRACKET ARENA</span></div><div class="font-body-sm text-body-sm text-on-surface-variant text-center">© 2026 Bracket Arena Technologies. Sistema Profesional de Gestión de Torneos Eliminatorios.</div><div class="flex items-center gap-space-md font-label-sm text-label-sm text-on-surface-variant uppercase"><a class="hover:text-on-surface transition-colors" href="#">Reglamento</a><a class="hover:text-on-surface transition-colors" href="#">Soporte</a><a class="hover:text-on-surface transition-colors" href="#">API Torneo</a></div></div></footer><script>window.ARENA_BASE = '<%=request.getContextPath()%>';</script><script defer src="<%=request.getContextPath()%>/js/arena-pitch.js?v=2026-12-03-admin-port-r8"></script><script defer src="<%=request.getContextPath()%>/js/arena-icons.js?v=2026-12-03-admin-port-r8"></script><script defer="" src="<%=request.getContextPath()%>/js/stitch-runtime.js?v=2026-12-03-admin-port-r8"></script></body></html>
+</main><footer class="arena-simple-footer"><span>BracketArena</span><small>Proyecto académico · Simulación de torneos</small></footer><script>window.ARENA_BASE = '<%=request.getContextPath()%>';</script><script defer src="<%=request.getContextPath()%>/js/arena-pitch.js?v=2026-12-03-responsive-r9"></script><script defer src="<%=request.getContextPath()%>/js/arena-icons.js?v=2026-12-03-responsive-r9"></script><script defer="" src="<%=request.getContextPath()%>/js/stitch-runtime.js?v=2026-12-03-responsive-r9"></script></body></html>
