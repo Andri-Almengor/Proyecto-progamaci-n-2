@@ -226,6 +226,84 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
         await home.locator("#arena-home-retry").click();
         await page.waitForFunction(()=>document.querySelector("#arena-home")?.dataset.state==="FINISHED",null,{timeout:12000});
         assert.equal(await home.locator("#arena-home-connection-status").isVisible(),false);
+        // Exercise the actual renderer and CSS in all state/theme/viewport combinations.
+        // Pause polling during controlled snapshots; real integration remains tested above.
+        const finishedFixture=fixture;
+        const activeFixture={...fixture,tournament,scorers:[],registrationOpen:false,finalized:0,totalGoals:0,live:{phase:"NONE"},matches:[game,final]};
+        const partialFixture={...activeFixture,matches:[first,{...game,id:912,round:4}],finalized:1,totalGoals:3};
+        const states=[
+          ["EMPTY",{...activeFixture,tournament:null,matches:[],registrationOpen:true}],
+          ["ACTIVE_PENDING",activeFixture],
+          ["ACTIVE_PARTIAL",partialFixture],
+          ["LIVE_PLAYING",{...partialFixture,live}],
+          ["LIVE_BREAK",{...partialFixture,live:{tournamentId:900,mode:"LIVE",phase:"BREAK",nextMatchId:912,remainingSeconds:12,breakSeconds:20}}],
+          ["FINISHED",finishedFixture]
+        ];
+        const widthsHome=[320,360,390,430,600,768,820,1024,1366,1600,1920];
+        await page.evaluate(()=>{Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});document.dispatchEvent(new Event("visibilitychange"));});
+        for(const theme of ["light","dark"]){
+          await page.locator('[data-arena-theme="'+theme+'"]').click();
+          assert.equal(await page.locator('[data-arena-theme="'+theme+'"]').getAttribute("aria-pressed"),"true");
+          for(const width of widthsHome){
+            await page.setViewportSize({width,height:width<600?844:900});
+            for(const [expected,snapshot] of states){
+              const violations=await page.evaluate(({expected,snapshot})=>{
+                window.ArenaHome.render(snapshot);
+                const root=document.querySelector("#arena-home"),w=document.documentElement.clientWidth;
+                const bounds=Array.from(root.querySelectorAll("section,article,.home-hero-art,.home-versus,.home-team,.home-button,.home-stat-row,.home-rankings dl,select,progress")).filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=="hidden")
+                  .map(el=>({name:el.id||el.className,rect:el.getBoundingClientRect()}))
+                  .filter(({rect})=>rect.left< -2||rect.right>w+2)
+                  .map(({name,rect})=>({name,left:rect.left,right:rect.right}));
+                const errors=[];
+                if(root.dataset.state!==expected)errors.push("state "+root.dataset.state);
+                if(document.documentElement.scrollWidth>w+2)errors.push("document overflow "+document.documentElement.scrollWidth+" / "+w);
+                if(document.querySelector("#arena-home-main").getAttribute("aria-busy")!=="false")errors.push("busy");
+                if(Array.from(root.querySelectorAll("a.home-button,button.home-button,select")).some(el=>el.getClientRects().length&&el.getBoundingClientRect().height<43))errors.push("touch target");
+                const reg=document.querySelector("#arena-home-registration");
+                if(expected!=="EMPTY"&&root.lastElementChild!==reg)errors.push("tab order");
+                return {bounds,errors};
+              },{expected,snapshot});
+              assert.deepEqual(violations,{bounds:[],errors:[]},theme+" "+width+" "+expected);
+            }
+            await geometry("inicio-"+theme,width);
+          }
+          // Landscape phone/tablet: header must not consume the viewport.
+          for(const [width,height] of [[844,390],[1024,768]]){
+            await page.setViewportSize({width,height});
+            await page.evaluate(snapshot=>window.ArenaHome.render(snapshot),states[3][1]);
+            await geometry("inicio-landscape-"+theme,width);
+            assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),true);
+          }
+        }
+        await page.setViewportSize({width:320,height:844});
+        await page.evaluate(snapshot=>window.ArenaHome.render(snapshot),finishedFixture);
+        await page.locator("#arena-home-round-filter").focus();
+        assert.equal(await page.evaluate(()=>getComputedStyle(document.activeElement).outlineStyle),"solid");
+        await page.locator(".home-skip-link").focus();
+        await page.keyboard.press("Enter");
+        assert.equal(await page.evaluate(()=>document.activeElement.id),"arena-home-main");
+        // Delay initial response to inspect actual dark skeleton, with external fonts blocked.
+        await page.unroute("**/arena-data",handler);
+        let release;
+        const gate=new Promise(resolve=>{release=resolve;});
+        const slow=async route=>{await gate;await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(finishedFixture)});};
+        await page.route("**/arena-data",slow);
+        try{
+          await page.goto(base+"/app?view=inicio",{waitUntil:"domcontentloaded"});
+          await page.locator("#arena-skeleton").waitFor({state:"visible"});
+          assert.equal(await page.locator("html").getAttribute("class"),"dark");
+          assert.equal(await page.locator("#arena-skeleton").getAttribute("aria-busy"),"true");
+          assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector("#arena-skeleton")).backgroundColor),"rgb(20, 23, 28)");
+          assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector("#arena-skeleton .ske-block")).animationName),"none");
+          assert.equal(await page.locator("main").isVisible(),false);
+          assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),true);
+          release();
+          await page.locator("body.arena-ready").waitFor({timeout:25000});
+          await page.locator("#arena-skeleton").waitFor({state:"detached"});
+          assert.equal(await page.locator('[data-arena-theme="dark"]').getAttribute("aria-pressed"),"true");
+          await page.locator('[data-arena-theme="light"]').click();
+        }finally{release();await page.unroute("**/arena-data",slow);}
+        console.log("OK Inicio: 132 combinaciones estado/tema/ancho, orientación horizontal, teclado y skeleton oscuro.");
         assert.deepEqual(errors,[]);
       }finally{await page.unroute("**/arena-data",handler);}
     }

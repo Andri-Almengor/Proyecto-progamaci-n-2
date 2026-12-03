@@ -19,7 +19,7 @@
   const playedDate = v => {const d=new Date(v||"");return Number.isNaN(d.getTime())?"":d.toLocaleString("es-CR",{timeZone:"America/Costa_Rica",dateStyle:"medium",timeStyle:"short"});};
   const url = v => {try {const u=new URL(v);return ["https:","http:"].includes(u.protocol)&&!u.username&&!u.password?u.href:"";}catch{return "";}};
   const initials = name => String(name||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]||"").join("").toUpperCase()||"?";
-  const crest = (name,shield) => '<span class="home-crest"><span>'+e(initials(name))+'</span>'+(url(shield)?'<img alt="" loading="lazy" referrerpolicy="no-referrer" src="'+e(url(shield))+'">':'')+'</span>';
+  const crest = (name,shield) => '<span class="home-crest" aria-hidden="true"><span>'+e(initials(name))+'</span>'+(url(shield)?'<img alt="" loading="lazy" referrerpolicy="no-referrer" src="'+e(url(shield))+'">':'')+'</span>';
   const icon = name => '<span class="material-symbols-outlined" aria-hidden="true">'+e(name)+'</span>';
   const team = (name,shield) => '<div class="home-team">'+crest(name,shield)+'<strong>'+e(name||"Por definir")+'</strong></div>';
   const metric = (name,value,hint="") => '<article class="home-metric"><span>'+e(name)+'</span><strong>'+e(value)+'</strong>'+(hint?'<small>'+e(hint)+'</small>':'')+'</article>';
@@ -238,5 +238,6 @@
     window.ArenaIcons?.refresh?.();
   }
   document.addEventListener("error",event=>{const img=event.target;if(img?.matches?.(".home-crest img,.home-cover"))img.hidden=true;},true);
+  document.querySelector(".home-skip-link")?.addEventListener("click",()=>$("arena-home-main")?.focus({preventScroll:true}));
   window.ArenaHome={render,connection,unavailable,setRetry};
 })();

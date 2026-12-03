@@ -440,7 +440,7 @@ jobs:
             -e DB_PASSWORD=ci_password -e ADMIN_EMAIL=admin@ci.local \
             -e ADMIN_PASSWORD=CISecretPassword1234 -e SEED_DEMO=true \
             bracketarena-postgres:ci
-          trap 'docker logs bracket-pg-ci || true; docker stop bracket-pg-ci || true' EXIT
+          trap 'docker logs bracket-pg-ci || true; docker logs bracket-pg-ci-restarted || true; docker stop bracket-pg-ci bracket-pg-ci-restarted || true' EXIT
           ready=0
           for n in $(seq 1 75); do
             if curl -fsS http://127.0.0.1:10081/health -o /tmp/pg-health 2>/dev/null; then ready=1; break; fi
@@ -487,16 +487,19 @@ jobs:
           PLAYWRIGHT_MODULE="$RUNNER_TEMP/bracket-browser/node_modules/playwright" \
             node tools/test-responsive.cjs
           docker stop bracket-pg-ci
-          docker run -d --rm --name bracket-pg-ci --network host \
+          # --rm elimina el primer contenedor asincrónicamente. Usar otro nombre evita la carrera.
+          docker run -d --rm --name bracket-pg-ci-restarted --network host \
             -e PORT=10081 -e DB_HOST=127.0.0.1 -e DB_NAME=torneos_bootstrap \
             -e DB_PORT=5432 -e DB_SSLMODE=disable -e DB_USER=bracket_ci \
             -e DB_PASSWORD=ci_password -e ADMIN_EMAIL=admin@ci.local \
             -e ADMIN_PASSWORD=CISecretPassword1234 -e SEED_DEMO=true \
             bracketarena-postgres:ci
+          ready=0
           for n in $(seq 1 75); do
-            if curl -fsS http://127.0.0.1:10081/health -o /dev/null 2>/dev/null; then break; fi
+            if curl -fsS http://127.0.0.1:10081/health -o /dev/null 2>/dev/null; then ready=1; break; fi
             sleep 2
           done
+          test "$ready" = 1
           count=$(docker exec "$service" psql -U bracket_ci -d torneos_bootstrap -At \
             -c "SELECT COUNT(*) FROM teams")
           test "$count" = 20

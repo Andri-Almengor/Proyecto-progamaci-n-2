@@ -231,3 +231,8 @@ body[data-arena-page="home"] #arena-skeleton .ske-block{background:linear-gradie
   body[data-arena-page="home"] .arena-stagger{animation:none!important}
   body[data-arena-page="home"] #arena-skeleton,body[data-arena-page="home"] main{transition:none!important}
 }
+
+#arena-home .home-team>strong{min-width:0;max-width:100%;overflow-wrap:anywhere}
+#arena-home .home-stat-teams>strong{flex:1 1 0;overflow-wrap:anywhere}
+#arena-home .home-stat-teams>strong:last-child{text-align:right}
+body[data-arena-page="home"] .home-skip-link:not(:focus){clip-path:inset(50%);width:1px;height:1px;padding:0;overflow:hidden}
