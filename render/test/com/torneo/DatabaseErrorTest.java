@@ -1,33 +1,38 @@
 package com.torneo;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 import java.sql.SQLException;
 
-/** Mensajes públicos seguros para fallas frecuentes de MySQL. */
+/** Diagnósticos sin exponer credenciales para la versión PostgreSQL. */
 public class DatabaseErrorTest {
-
     @Test
-    void classifiesLoginFailureWithoutExposingCredentials() {
-        SQLException error = new SQLException("Access denied for user", "28000", 1045);
+    void classifiesAuthenticationWithoutLeakingSecrets() {
+        SQLException error = new SQLException("password rejected", "28P01");
         assertEquals("DB_AUTH", DB.publicErrorCode(error));
-        assertEquals(true, DB.publicErrorMessage(error).contains("DB_PASSWORD"));
+        assertFalse(DB.publicErrorMessage(error).contains("password rejected"));
     }
 
     @Test
-    void classifiesMissingDatabaseAndSchema() {
-        assertEquals("DB_NOT_FOUND",
-                DB.publicErrorCode(new SQLException("Unknown database", "42000", 1049)));
-        assertEquals("DB_SCHEMA",
-                DB.publicErrorCode(new SQLException("Table missing", "42S02", 1146)));
+    void checksPermissionsAndSchema() {
+        assertEquals("DB_PERMISSIONS", DB.publicErrorCode(new SQLException("forbidden", "42501")));
+        assertEquals("DB_NOT_FOUND", DB.publicErrorCode(new SQLException("database absent", "3D000")));
+        assertEquals("DB_SCHEMA", DB.publicErrorCode(new SQLException("table absent", "42P01")));
+        assertEquals("DB_SCHEMA", DB.publicErrorCode(new SQLException("column absent", "42703")));
     }
 
     @Test
-    void classifiesNestedTransportFailureAndAccessDenied() {
-        SQLException socket = new SQLException("Communications failure", "08S01");
-        SQLException outer = new SQLException("Wrapped error", socket);
+    void nestedNetworkFailure() {
+        SQLException outer = new SQLException("wrapper", new SQLException("connection refused", "08001"));
         assertEquals("DB_CONNECTION", DB.publicErrorCode(outer));
-        assertEquals("DB_PERMISSIONS",
-                DB.publicErrorCode(new SQLException("Permission denied", "42000", 1142)));
+    }
+
+    @Test
+    void validatesRenderJdbcConfig() {
+        String url = DB.jdbcUrl("", "postgres.internal", "5432", "torneos", "prefer");
+        assertEquals("jdbc:postgresql://postgres.internal:5432/torneos?sslmode=prefer&ApplicationName=BracketArena", url);
+        assertEquals("jdbc:postgresql://db:5432/x", DB.jdbcUrl("jdbc:postgresql://db:5432/x", "", "", "", ""));
+        assertThrows(IllegalArgumentException.class,
+                () -> DB.jdbcUrl("jdbc:mysql://db/x", "", "", "", ""));
     }
 }

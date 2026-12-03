@@ -1,4 +1,12 @@
-# Blueprint de Render. Solo publica render/; no crea ni migra la base de datos.
+# BracketArena y Render Postgres en el mismo Blueprint.
+# Las claves de base de datos se inyectan por red privada; nunca se guardan en GitHub.
+databases:
+  - name: bracketarena-db
+    databaseName: torneos
+    user: bracketarena_user
+    plan: free
+    ipAllowList: []
+
 services:
   - type: web
     name: bracketarena
@@ -7,11 +15,31 @@ services:
     rootDir: render
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    healthCheckPath: /app?view=login
+    healthCheckPath: /health
     envVars:
-      - key: DB_URL
-        sync: false
+      - key: DB_HOST
+        fromDatabase:
+          name: bracketarena-db
+          property: host
+      - key: DB_NAME
+        fromDatabase:
+          name: bracketarena-db
+          property: database
       - key: DB_USER
-        sync: false
+        fromDatabase:
+          name: bracketarena-db
+          property: user
       - key: DB_PASSWORD
+        fromDatabase:
+          name: bracketarena-db
+          property: password
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_SSLMODE
+        value: prefer
+      - key: ADMIN_EMAIL
         sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SEED_DEMO
+        value: "true"

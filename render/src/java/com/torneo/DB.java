@@ -5,87 +5,84 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 
 /**
- * Configuración de conexión JDBC con MySQL 8+.
- *
- * <p>Las credenciales se leen de variables de entorno para no guardar contraseñas en el código ni
- * en GitHub. En el README de database/ se explica cómo crear el usuario de la aplicación.
+ * Versión Render: JDBC PostgreSQL. No se usa MySQL ni credenciales por defecto.
+ * Render Blueprint inyecta DB_HOST, DB_NAME, DB_USER y DB_PASSWORD.
  */
 public final class DB {
+    private DB() {}
 
-    private DB() {
-        // Clase utilitaria: no se instancia.
+    private static String env(String name) {
+        String val = System.getenv(name);
+        return val == null ? "" : val.trim();
     }
 
-    /** Usa un valor local predeterminado si la variable está ausente o vacía. */
-    private static String env(String key, String fallback) {
-        String value = System.getenv(key);
-        return value == null || value.trim().isEmpty() ? fallback : value.trim();
+    static String jdbcUrl(String override, String host, String port,
+                          String database, String sslmode) {
+        if (override != null && !override.isBlank()) {
+            if (!override.startsWith("jdbc:postgresql://")) {
+                throw new IllegalArgumentException("DB_URL debe ser jdbc:postgresql://...");
+            }
+            return override;
+        }
+        if (host == null || host.isBlank() || database == null || database.isBlank()) {
+            throw new IllegalArgumentException("Faltan DB_HOST o DB_NAME");
+        }
+        if (host.contains("/") || host.contains("?") || database.contains("/") ||
+                database.contains("?") || database.contains("#")) {
+            throw new IllegalArgumentException("Host o base de datos inválidos");
+        }
+        String resolvedPort = port == null || port.isBlank() ? "5432" : port.trim();
+        if (!resolvedPort.matches("[0-9]{2,5}")) {
+            throw new IllegalArgumentException("DB_PORT inválido");
+        }
+        String tls = sslmode == null || sslmode.isBlank() ? "prefer" : sslmode;
+        if (!java.util.Set.of("disable","allow","prefer","require","verify-ca","verify-full")
+                .contains(tls)) throw new IllegalArgumentException("DB_SSLMODE inválido");
+        return "jdbc:postgresql://" + host + ":" + resolvedPort + "/" + database +
+                "?sslmode=" + tls + "&ApplicationName=BracketArena";
     }
 
-    /**
-     * Abre una conexión nueva. El método que la llama debe cerrarla con try-with-resources para
-     * liberar recursos incluso si ocurre una excepción.
-     */
     public static Connection open() throws SQLException {
         try {
-            Class.forName("com.mysql.cj.jdbc.Driver");
-        } catch (ClassNotFoundException ex) {
-            throw new SQLException("No se encontró el controlador JDBC MySQL.", ex);
+            Class.forName("org.postgresql.Driver");
+            String url = jdbcUrl(env("DB_URL"), env("DB_HOST"), env("DB_PORT"),
+                    env("DB_NAME"), env("DB_SSLMODE"));
+            String user = env("DB_USER");
+            String password = System.getenv("DB_PASSWORD");
+            if (user.isBlank() || password == null || password.isEmpty()) {
+                throw new IllegalArgumentException("Faltan DB_USER o DB_PASSWORD");
+            }
+            return DriverManager.getConnection(url, user, password);
+        } catch (ClassNotFoundException | IllegalArgumentException error) {
+            throw new SQLException("Configuración de PostgreSQL inválida", "08001", error);
         }
-
-        String url =
-                env(
-                        "DB_URL",
-                        "jdbc:mysql://localhost:3306/torneos?useSSL=false"
-                                + "&allowPublicKeyRetrieval=true&serverTimezone=UTC"
-                                + "&characterEncoding=UTF-8");
-
-        String username = env("DB_USER", "root");
-        String password = System.getenv().getOrDefault("DB_PASSWORD", "");
-        return DriverManager.getConnection(url, username, password);
     }
-    /**
-     * Mensajes breves y seguros para identificar problemas comunes de MySQL.
-     * La excepción original completa permanece en los registros de Tomcat;
-     * nunca exponemos la contraseña ni la URL privada al navegador.
-     */
-    public static String publicErrorCode(SQLException exception) {
-        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
-            if (!(cause instanceof SQLException sql)) {
-                continue;
-            }
-            switch (sql.getErrorCode()) {
-                case 1045: return "DB_AUTH";
-                case 1044: case 1142: return "DB_PERMISSIONS";
-                case 1049: return "DB_NOT_FOUND";
-                case 1146: return "DB_SCHEMA";
-                case 2002: case 2003: return "DB_CONNECTION";
-                default: break;
-            }
-            String sqlState = sql.getSQLState();
-            if (sqlState != null && sqlState.startsWith("08")) {
+
+    /** Código de error seguro, sin exponer URL, usuario ni contraseña. */
+    public static String publicErrorCode(SQLException error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (!(cause instanceof SQLException sql)) continue;
+            String state = sql.getSQLState();
+            if (state == null) continue;
+            if (state.equals("28P01") || state.equals("28000")) return "DB_AUTH";
+            if (state.equals("42501")) return "DB_PERMISSIONS";
+            if (state.equals("3D000")) return "DB_NOT_FOUND";
+            if (state.equals("42P01") || state.equals("42703")) return "DB_SCHEMA";
+            if (state.startsWith("08") || state.equals("57P01") || state.equals("53300")) {
                 return "DB_CONNECTION";
             }
         }
         return "DB_ERROR";
     }
 
-    /** Instrucción que acompaña al código de error, sin datos confidenciales. */
-    public static String publicErrorMessage(SQLException exception) {
-        return switch (publicErrorCode(exception)) {
-            case "DB_AUTH" -> "MySQL rechazó el usuario o la contraseña. "
-                    + "Revisá DB_USER y DB_PASSWORD configurados para NetBeans/Tomcat.";
-            case "DB_PERMISSIONS" -> "El usuario MySQL no tiene permisos sobre torneos. "
-                    + "Revisá los privilegios de la cuenta torneos_app.";
-            case "DB_NOT_FOUND" -> "No existe la base de datos torneos. "
-                    + "Ejecutá database/schema/torneos.sql desde MySQL Workbench.";
-            case "DB_SCHEMA" -> "Falta una tabla necesaria en torneos. "
-                    + "Revisá las migraciones y el esquema en database/.";
-            case "DB_CONNECTION" -> "No se puede conectar con el servidor MySQL. "
-                    + "Comprobá que esté iniciado y que DB_URL tenga el host y puerto correctos.";
-            default -> "No fue posible consultar MySQL. Revisá los registros de Tomcat "
-                    + "y las variables DB_URL, DB_USER y DB_PASSWORD.";
+    public static String publicErrorMessage(SQLException error) {
+        return switch (publicErrorCode(error)) {
+            case "DB_AUTH" -> "PostgreSQL rechazó las credenciales configuradas en Render.";
+            case "DB_PERMISSIONS" -> "El usuario PostgreSQL no tiene permisos sobre las tablas.";
+            case "DB_NOT_FOUND" -> "La base PostgreSQL no existe. Revisá DB_NAME.";
+            case "DB_SCHEMA" -> "Falta una tabla o columna de PostgreSQL. Revisá el inicio del servicio.";
+            case "DB_CONNECTION" -> "No se puede conectar con Render Postgres. Revisá la red y las variables DB_HOST, DB_NAME, DB_USER y DB_PASSWORD.";
+            default -> "No fue posible consultar PostgreSQL. Revisá los registros del servicio en Render.";
         };
     }
-
 }

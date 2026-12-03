@@ -11,7 +11,7 @@ import java.time.LocalDate;
 import java.time.Instant;
 import java.util.*;
 
-/** Verifica la rúbrica contra MySQL: 16 equipos, 15 partidos y un campeón persistido. */
+/** Verifica la rúbrica contra PostgreSQL: 16 equipos, 15 partidos y un campeón persistido. */
 @EnabledIfEnvironmentVariable(named = "RUN_DB_TESTS", matches = "true")
 public class TournamentFlowTest {
     @Test
