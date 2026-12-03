@@ -5,7 +5,9 @@
   const go = (view, more = "") => base + "/app?view=" + view + more;
   const $ = id => document.getElementById(id);
   const e = v => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const n = v => v == null ? "—" : Number(v).toLocaleString("es-CR",{maximumFractionDigits:2});
+  const n = v => v == null || !Number.isFinite(Number(v)) ? "—" : Number(v).toLocaleString("es-CR",{maximumFractionDigits:2});
+  const percentage = v => v==null?"—":n(v)+"%";
+  const covered = (v,count,expected,format=n) => v==null?"—":format(v)+(count<expected?" ("+count+"/"+expected+")":"");
   const round = r => ["","Octavos de final","Cuartos de final","Semifinales","Final"][r] || "Por definir";
   const modes = {MANUAL:"Gestión manual",INSTANT:"Simulación inmediata",LIVE:"Transmisión secuencial",INDIVIDUAL:"Simulación individual",MIXED:"Modalidad mixta",UNKNOWN:"Modalidad no registrada"};
   const key = id => encodeURIComponent(String(id));
@@ -35,17 +37,23 @@
     if(!t)return '<div class="home-hero-copy"><p class="home-kicker">Bienvenido a BracketArena</p><h1 id="home-title">Tu próximo desafío.<br>Tu próximo campeón.</h1><p>Bienvenido a BracketArena, el espacio para registrar clubes, disputar torneos eliminatorios y seguir cada encuentro.</p><div class="home-actions">'+link(go(s.user?"equipos":"login"),"Registrar equipo")+(!s.user?link(go("registro"),"Crear cuenta",true):link(go("equipos"),"Ver clubes",true))+'</div></div><div class="home-hero-art">'+icon("emoji_events")+'<strong>16 equipos</strong><span>4 rondas · 1 campeón</span><small>Formato de cada edición</small></div>';
     const title=finished&&s.champion?s.champion.name:t.name;
     const eyebrow=finished?"Torneo finalizado":s.state==="LIVE_PLAYING"?"● Partido en vivo":s.state==="LIVE_BREAK"?"Descanso entre partidos":"Torneo activo";
-    return '<div class="home-hero-copy"><p class="home-kicker">'+e(eyebrow)+'</p><h1 id="home-title">'+e(title)+'</h1><p>'+e(finished?(s.champion?"Campeón de "+t.name:"Resultados de "+t.name):"Eliminación directa · "+modes[s.creationMode])+'</p><div class="home-hero-meta"><span>Fechas previstas: '+e(date(t.start))+' – '+e(date(t.end))+'</span><span>Premio: ₡'+e(n(t.prize))+'</span></div><div class="home-actions">'+link(go("cuadro"),"Ver cuadro completo")+(s.finalized?'<a class="home-button home-button-secondary" href="#arena-home-results">Ver resultados</a>':'')+'</div></div><div class="home-hero-art">'+(finished&&s.champion?crest(s.champion.name,s.champion.shield):url(t.image)?'<img class="home-cover" alt="" src="'+e(url(t.image))+'">':icon("emoji_events"))+'<strong>'+e(s.finalized+" / "+s.totalMatches)+'</strong><span>Partidos completados</span><progress max="100" value="'+s.progress+'" aria-label="Progreso del torneo"></progress></div>';
+    return '<div class="home-hero-copy"><p class="home-kicker">'+e(eyebrow)+'</p><h1 id="home-title">'+e(title)+'</h1><p>'+e(finished?(s.champion?"Campeón de "+t.name:"Resultados de "+t.name):"Eliminación directa · "+modes[s.creationMode])+'</p><div class="home-hero-meta"><span>'+e(finished?(playedDate(t.completedAt)?"Finalizado: "+playedDate(t.completedAt):"Fecha de conclusión no registrada"):"Fechas previstas: "+date(t.start)+" – "+date(t.end))+'</span><span>Premio anunciado: '+e(t.prize==null?"No registrado":"₡"+n(t.prize))+'</span></div><div class="home-actions">'+link(go("cuadro"),"Ver cuadro completo")+(s.finalized?'<a class="home-button home-button-secondary" href="#arena-home-results">Ver resultados</a>':'')+'</div></div><div class="home-hero-art">'+(finished&&s.champion?crest(s.champion.name,s.champion.shield):url(t.image)?'<img class="home-cover" alt="" src="'+e(url(t.image))+'">':icon("emoji_events"))+'<strong>'+e(s.finalized+" / "+s.totalMatches)+'</strong><span>Partidos completados</span><progress max="100" value="'+s.progress+'" aria-label="Progreso del torneo"></progress></div>';
   }
   function overview(s) {
     if(!s.tournament)return label("La comunidad","Clubes de BracketArena")+'<div class="home-metrics">'+metric("Clubes registrados",n(s.registeredCount))+metric("Clubes aprobados",n(s.approvedCount),"Disponibles para futuras selecciones")+'</div>';
-    return label("La competición","Resumen del torneo")+'<div class="home-metrics">'+metric("Participantes",n(s.participantCount))+metric("Completados",s.finalized+" / "+s.totalMatches,s.progress+"% de avance")+metric("Goles",n(s.totalGoals),s.liveMatch?n(s.finalizedGoals)+" finalizados · "+n(s.liveGoals)+" en vivo":"De partidos finalizados")+metric("Promedio de goles",n(s.averageGoals),"Por encuentro finalizado")+(s.totalFouls!=null&&s.finalized?metric("Faltas simuladas",n(s.totalFouls)):"")+'</div><div class="home-rounds">'+[1,2,3,4].map(r=>{const ms=s.matches.filter(m=>m.round===r),done=ms.filter(m=>m.done).length;return '<div><span>'+round(r)+'</span><strong>'+done+' / '+ms.length+'</strong><progress aria-label="'+round(r)+'" max="'+Math.max(1,ms.length)+'" value="'+done+'"></progress></div>';}).join("")+'</div>';
+    const finished=s.state==="FINISHED",stats=s.summary;
+    return label("La competición",finished?"Balance del campeonato":"Resumen del torneo")+
+      '<div class="home-metrics">'+metric("Participantes",n(s.participantCount))+metric("Completados",s.finalized+" / "+s.totalMatches,s.progress+"% de avance")+metric("Goles",n(s.totalGoals),s.liveMatch?n(s.finalizedGoals)+" finalizados · "+n(s.liveGoals)+" en vivo":"De partidos finalizados")+metric("Promedio de goles",n(s.averageGoals),"Por encuentro finalizado")+
+      (finished?metric("Modo de creación",modes[s.creationMode])+metric("Modalidad de resultados",modes[s.completionMode]):metric("Ronda actual",round(s.round)))+'</div>'+
+      '<div class="home-rounds">'+s.rounds.map(r=>'<div><span>'+round(r.round)+'</span><strong>'+r.completed+' / '+r.total+'</strong><progress aria-label="'+round(r.round)+'" max="'+Math.max(1,r.total)+'" value="'+r.completed+'"></progress>'+(r.goals!=null?'<small>'+n(r.goals)+' goles</small>':'')+'</div>').join("")+'</div>'+
+      (s.finalized?'<div class="home-report-summary"><div><h3>Estadísticas de informes finalizados</h3><p class="home-muted">'+stats.reports+' de '+stats.expected+' encuentros con informe. Datos simulados'+(stats.reconstructed?' · '+stats.reconstructed+' reconstruidos históricamente':'')+'. Las cifras entre paréntesis indican cobertura parcial.</p></div><div class="home-metrics">'+
+      [["Pases","passes"],["Tiros","shots"],["Tiros al arco","on"],["Ataques peligrosos","dangerous"],["Córners","corners"],["Faltas","fouls"]].map(([label,key])=>metric(label,covered(stats[key],stats.coverage[key],stats.expected))).join("")+metric("Precisión de tiro",covered(stats.accuracy,stats.accuracyCovered,stats.expected,percentage),"Tiros al arco / tiros")+'</div></div>':"");
   }
   function card(m,s) {
     const live=s.liveMatch?.match.id===m.id, status=m.done?"Finalizado":live?"En vivo":m.aId!=null&&m.bId!=null?"Pendiente":"Por definir";
     const score=m.done?n(m.scoreA)+" – "+n(m.scoreB):live?n(s.liveMatch.scoreA)+" – "+n(s.liveMatch.scoreB):"VS";
-    const winner=m.done?(m.winnerId===m.aId?m.aName:m.winnerId===m.bId?m.bName:""):"";
-    return '<article class="home-match" data-home-match-id="'+e(m.id)+'"><div class="home-match-meta"><span>'+e(round(m.round)+" · "+m.position)+'</span><strong>'+e(status)+'</strong></div><div class="home-versus">'+team(m.aName,m.aShield)+'<strong class="home-score">'+e(score)+'</strong>'+team(m.bName,m.bShield)+'</div>'+(winner?'<p class="home-muted">Ganador: '+e(winner)+'</p>':'')+'<div class="home-actions">'+(m.done?link(route(m),"Ficha técnica",true)+link(route(m,true),"Ver repetición",true):link(focus(m),"Ver en el cuadro",true))+'</div></article>';
+    const winner=m.done&&m.winnerId!=null?(String(m.winnerId)===String(m.aId)?m.aName:String(m.winnerId)===String(m.bId)?m.bName:""):"";
+    return '<article class="home-match" data-home-match-id="'+e(m.id)+'"><div class="home-match-meta"><span>'+e(round(m.round)+" · "+m.position)+'</span><strong>'+e(status)+'</strong></div><div class="home-versus">'+team(m.aName,m.aShield)+'<strong class="home-score">'+e(score)+'</strong>'+team(m.bName,m.bShield)+'</div>'+(winner?'<p class="home-muted">Ganador: '+e(winner)+'</p>':'')+'<div class="home-actions">'+(m.done?(m.report?link(route(m),"Ficha técnica",true)+link(route(m,true),"Ver repetición",true):link(focus(m),"Ver resultado en el cuadro",true)):link(focus(m),"Ver en el cuadro",true))+'</div></article>';
   }
   function registration(s) {
     let actions="",body="";
@@ -60,19 +68,39 @@
     if(!s.approvedTeams.length)return "";
     return label("Clubes habilitados","Conocé los equipos")+'<div class="home-clubs">'+s.approvedTeams.slice(0,12).map(t=>'<article>'+team(t.name,t.shield)+'</article>').join("")+'</div><div class="home-actions">'+link(go("equipos"),"Consultar directorio completo",true)+'</div>';
   }
+  function finalistPath(s,entry) {
+    if(!entry)return "";
+    const t=entry.team, path=s.results.filter(m=>String(m.aId)===String(t.id)||String(m.bId)===String(t.id)).slice().sort((a,b)=>a.round-b.round||a.position-b.position);
+    return '<article class="home-path"><div class="home-path-head">'+team(t.name,t.shield)+'<span>'+e(entry.status==="CHAMPION"?"Campeón":"Subcampeón")+'</span></div><dl>'+[["PJ",entry.played],["V",entry.wins],["D",entry.losses],["GF",entry.gf],["GC",entry.ga]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+n(v)+'</dd></div>').join("")+'</dl><ol>'+path.map(m=>{const isA=String(m.aId)===String(t.id),won=String(m.winnerId)===String(t.id);return '<li><span>'+e(round(m.round))+'</span><strong>'+e(isA?m.bName:m.aName)+'</strong><span>'+n(isA?m.scoreA:m.scoreB)+' – '+n(isA?m.scoreB:m.scoreA)+' · '+(won?"Victoria":"Derrota")+'</span></li>';}).join("")+'</ol></article>';
+  }
   function finalPanel(s) {
     if(!s.final||!["READY","DONE"].includes(s.finalState))return "";
-    const m=s.final, winner=s.champion, runner=s.runnerUp;
-    return label("El título",s.finalState==="DONE"?"Resultado de la gran final":"La gran final",s.finalState==="READY"?"Los dos finalistas están definidos.":"")+(winner&&runner?'<div class="home-champion">'+crest(winner.name,winner.shield)+'<div><p class="home-kicker">Campeón</p><h3>'+e(winner.name)+'</h3><p>Subcampeón: '+e(runner.name)+'</p>'+(playedDate(s.tournament.completedAt)?'<small>Conclusión registrada: '+e(playedDate(s.tournament.completedAt))+'</small>':'')+'</div></div>':"")+card(m,s);
+    const m=s.final,winner=s.champion,runner=s.runnerUp,done=s.finalState==="DONE";
+    let html=label("El título",done?"Resultado de la gran final":"La gran final",done?"Marcador registrado del último encuentro.":"Los dos finalistas están definidos; el partido aún no se ha disputado.");
+    if(done&&winner&&runner)html+='<div class="home-champion home-champion-banner"><div class="home-trophy-mark">'+icon("emoji_events")+'</div>'+crest(winner.name,winner.shield)+'<div><p class="home-kicker">Campeón del torneo</p><h3>'+e(winner.name)+'</h3><p>Subcampeón: '+e(runner.name)+'</p><small>'+e(playedDate(s.tournament.completedAt)?"Conclusión registrada: "+playedDate(s.tournament.completedAt):"Fecha de conclusión no registrada")+'</small></div></div>';
+    else if(done)html+='<p class="home-muted">No se pudo confirmar el campeón con los datos del torneo y de la final.</p>';
+    html+=card(m,s);
+    if(done&&s.finalReport){
+      const total=s.finalReport.total;
+      html+='<div class="home-final-stat"><h3>Estadísticas de la final</h3><p class="home-muted">Informe '+(s.finalReport.mode==="RECONSTRUIDA"?"histórico reconstruido":"de simulación")+'.</p><div class="home-stat-teams"><strong>'+e(m.aName)+'</strong><strong>'+e(m.bName)+'</strong></div>'+
+        [["Posesión","possession",true],["Tiros","shots"],["Tiros al arco","on"],["Pases","passes"],["Córners","corners"],["Faltas","fouls"]].map(([name,key,percent])=>'<div class="home-stat-row"><div><b>'+e(percent?percentage(total[key+"A"]):n(total[key+"A"]))+'</b><span>'+name+'</span><b>'+e(percent?percentage(total[key+"B"]):n(total[key+"B"]))+'</b></div></div>').join("")+'</div>';
+    }
+    if(done&&s.winnerStats&&s.runnerStats)html+='<div class="home-final-paths"><h3>Camino hacia la final</h3><div class="home-path-grid">'+finalistPath(s,s.winnerStats)+finalistPath(s,s.runnerStats)+'</div></div>';
+    return html;
   }
   function leaders(s) {
-    if(!s.scorers.length)return "";
-    return label("Estadísticas simuladas","Goleadores")+'<div class="home-leaders">'+[...s.scorers].sort((a,b)=>b.goals-a.goals).filter((x,i)=>i<8||s.topScorers.includes(x)).map(x=>'<div><strong>'+e(x.player)+'</strong><span>'+e(x.team)+'</span><b>'+n(x.goals)+' goles</b></div>').join("")+'</div>';
+    if(!s.finalized&&!s.liveMatch)return "";
+    const stats=s.summary;
+    const sorted=[...s.scorers].sort((a,b)=>b.goals-a.goals||String(a.player).localeCompare(String(b.player),"es")||String(a.team).localeCompare(String(b.team),"es"));
+    return label("Estadísticas simuladas",s.state==="FINISHED"?"Goleadores del campeonato":"Goleadores",s.liveMatch?"Incluye los goles revelados del partido en vivo.":stats.reconstructed?"Incluye informes históricos reconstruidos.":"Goles registrados en las cronologías disponibles.")+
+      (s.topScorers.length?'<div class="home-top-scorers"><h3>'+ (s.topScorers.length===1?"Máximo goleador":"Máximos goleadores empatados")+'</h3><div class="home-clubs">'+s.topScorers.map(x=>'<article><p class="home-kicker">'+n(x.goals)+' goles</p><strong>'+e(x.player)+'</strong><p class="home-muted">'+e(x.team)+'</p></article>').join("")+'</div></div>':"")+
+      (sorted.length?'<div class="home-leaders">'+sorted.map(x=>'<div><strong>'+e(x.player)+'</strong><span>'+e(x.team)+'</span><b>'+n(x.goals)+' goles</b></div>').join("")+'</div>':'<p class="home-muted">No hay goleadores disponibles.</p>')+
+      (s.bestAttacks.length?'<div class="home-best-attack"><h3>'+ (s.bestAttacks.length>1?"Mejores ataques empatados":"Mejor ataque")+'</h3><p>'+s.bestAttacks.map(x=>e(x.team.name)).join(" · ")+' — '+n(s.bestAttacks[0].gf)+' goles en partidos finalizados.</p></div>':"");
   }
   function rankings(s) {
     if(!s.finalized||!s.rankings.length)return "";
     const status=x=>x.status==="CHAMPION"?"Campeón":x.status==="RUNNER_UP"?"Subcampeón":x.status==="ELIMINATED"?"Eliminado · "+round(x.eliminatedRound):"En competencia · "+round(x.roundReached);
-    return label("Participantes","Desempeño por ronda")+'<div class="home-rankings">'+s.rankings.map(x=>'<article><div>'+team(x.team.name,x.team.shield)+'<small>'+e(status(x))+'</small></div><dl>'+[["PJ",x.played],["V",x.wins],["D",x.losses],["GF",x.gf],["GC",x.ga],["DG",x.difference]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+n(v)+'</dd></div>').join("")+'</dl></article>').join("")+'</div>';
+    return label("Participantes","Desempeño por ronda","Eliminación directa: los equipos eliminados en una misma ronda no reciben posiciones de liga ni un puesto tercero o cuarto.")+'<div class="home-rankings">'+s.rankings.map(x=>'<article><div>'+team(x.team.name,x.team.shield)+'<small>'+e(status(x))+'</small></div><dl>'+[["PJ",x.played],["V",x.wins],["D",x.losses],["GF",x.gf],["GC",x.ga],["DG",x.difference]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+n(v)+'</dd></div>').join("")+'</dl><div class="home-ranking-stats"><small>Posesión: '+e(covered(x.stats.possession,x.stats.possessionCovered,x.stats.expected,percentage))+'</small><small>Precisión de tiro: '+e(covered(x.stats.accuracy,x.stats.accuracyCovered,x.stats.expected,percentage))+'</small></div></article>').join("")+'</div>';
   }
   // Stable DOM for the duration of an encounter. Only its values and event list change.
   function patchText(id,value) {
