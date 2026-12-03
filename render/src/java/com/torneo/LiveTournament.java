@@ -18,7 +18,7 @@ import java.security.SecureRandom;
  * Orquesta el modo «partido a partido» de un torneo.
  *
  * <p>Cada encuentro dura 60 segundos reales y tiene 20 segundos de descanso.
- * El reloj, resultado planificado y semilla del informe se guardan en MySQL;
+ * El reloj, resultado planificado y semilla del informe se guardan en PostgreSQL;
  * ningún navegador, sesión de administrador o hilo en memoria controla el avance.
  *
  * <p>La llamada a /arena-data actualiza el estado pendiente dentro de una
@@ -141,7 +141,7 @@ public final class LiveTournament {
     private static boolean isLiveSchemaMissing(SQLException error) {
         for (Throwable cause = error; cause != null; cause = cause.getCause()) {
             if (cause instanceof SQLException sql
-                    && sql.getErrorCode() == 1146
+                    && "42P01".equals(sql.getSQLState())
                     && sql.getMessage() != null
                     && sql.getMessage().contains("tournament_live_runs")) {
                 return true;
