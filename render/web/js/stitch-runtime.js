@@ -1640,9 +1640,10 @@
         credentials:"same-origin",headers:{Accept:"application/json"},
         cache:"no-store",signal:controller.signal
       });
-      if(!response.ok)throw new Error("La consulta del torneo falló");
-      const data=await response.json();
-      if(!data.ok)throw new Error(data.error||"No fue posible consultar el torneo.");
+      let data;
+      try{data=await response.json();}
+      catch(error){if(controller.signal.aborted)throw error;throw new Error("La consulta del torneo devolvió una respuesta inválida.");}
+      if(!response.ok||!data?.ok)throw new Error(data?.error||"No fue posible consultar el torneo.");
       if(controller.signal.aborted)throw new DOMException("Consulta cancelada","AbortError");
       return data;
     }finally{window.clearTimeout(timeout);}

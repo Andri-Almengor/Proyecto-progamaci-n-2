@@ -123,6 +123,7 @@ jobs:
           node --check web/js/arena-home.js
           node --check web/js/arena-home-state.js
           node scripts/test-home-state.cjs
+          node scripts/test-live-polling.cjs
           test -f web/WEB-INF/views/arena/partials/header.jspf
           ! grep -R -q 'SERVIDORES ONLINE' web/WEB-INF/views/arena/
           grep -q 'arena-nav-current' web/WEB-INF/views/arena/partials/header.jspf
@@ -350,6 +351,7 @@ jobs:
           node --check render/web/js/arena-home.js
           node --check render/web/js/arena-home-state.js
           node render/scripts/test-home-state.cjs
+          node render/scripts/test-live-polling.cjs
           node render/scripts/test-team-selector.cjs
           node render/scripts/test-mobile-bracket.cjs
       - name: Crear tablas PostgreSQL para pruebas del torneo

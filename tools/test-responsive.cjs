@@ -124,7 +124,8 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
       const game={id:911,tournamentId:900,round:1,position:1,aId:901,bId:902,aName:teams[0].name,bName:teams[1].name,done:false,scoreA:null,scoreB:null};
       const final={...game,id:912,round:4,aId:null,bId:null,aName:"",bName:""};
       let fixture={ok:true,tournament:null,user:null,teams,matches:[],scorers:[],live:{phase:"NONE"},registrationOpen:true,finalized:0,totalGoals:0};
-      const handler=route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(fixture)});
+      let requestCount=0,fail=false;
+      const handler=route=>{requestCount++;return route.fulfill({status:fail?503:200,contentType:"application/json",body:JSON.stringify(fail?{ok:false,error:"Fixture de desconexión"}:fixture)});};
       await page.route("**/arena-data",handler);
       try{
         await page.setViewportSize({width:390,height:844});
@@ -147,6 +148,66 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
         assert.equal(await home.locator("#arena-home-final .home-team").count(),2);
         assert.equal(await home.locator("#arena-home-final #arena-home-registration").count(),0);
         await geometry("inicio-fixture",390);
+        // Transición a la final en directo, sin resultado final ni eventos futuros.
+        const live={tournamentId:900,mode:"LIVE",phase:"PLAYING",matchId:912,minute:25,scoreA:1,scoreB:0,remainingSeconds:43,matchSeconds:60,breakSeconds:20,
+          first:{possessionA:60,possessionB:40,passesA:12,passesB:8,shotsA:1,shotsB:0,onA:1,onB:0},second:{},
+          events:[{minute:12,type:"GOL",side:"A",player:"Jugador 9"},{minute:80,type:"GOL",side:"B",player:"FUTURO"}]};
+        fixture={...fixture,live};
+        await page.waitForFunction(()=>document.querySelector("#arena-home")?.dataset.state==="LIVE_PLAYING",null,{timeout:15000});
+        const livePanel=home.locator("#arena-home-live-match");
+        assert.equal(await home.locator("#arena-home-final").isVisible(),false);
+        assert.equal(await livePanel.locator("#home-live-score").textContent(),"1 – 0");
+        assert.equal(await livePanel.locator("#home-stat-possession-a").textContent(),"60%");
+        assert.equal(await livePanel.locator("#home-live-events").getByText("FUTURO").count(),0);
+        assert.equal(await livePanel.locator("#home-live-events .home-event").count(),1);
+        await livePanel.locator("a").focus();
+        await page.evaluate(()=>{window.__liveScoreNode=document.querySelector("#home-live-score");window.__liveLink=document.activeElement;});
+        fixture={...fixture,live:{...live,minute:40,scoreA:2,remainingSeconds:34,events:[live.events[0],{minute:38,type:"GOL",side:"A",player:"Jugador 10"}]}};
+        await page.waitForFunction(()=>document.querySelector("#home-live-score")?.textContent==="2 – 0",null,{timeout:12000});
+        assert.equal(await page.evaluate(()=>window.__liveScoreNode===document.querySelector("#home-live-score")&&window.__liveLink===document.activeElement),true);
+        assert.equal(await home.locator("#arena-home-round-filter").inputValue(),"4");
+        assert.equal(await livePanel.locator("#home-live-events .home-event").count(),2);
+        fail=true;
+        await home.locator("#arena-home-connection-status").waitFor({state:"visible",timeout:10000});
+        assert.equal(await livePanel.locator("#home-live-score").textContent(),"2 – 0");
+        assert.equal(await page.locator("#arena-skeleton").count(),0);
+        fail=false;
+        fixture={...fixture,live:{...live,minute:42,scoreA:2,remainingSeconds:32,events:[live.events[0],{minute:38,type:"GOL",side:"A",player:"Jugador 10"}]}};
+        await home.locator("#arena-home-retry").click();
+        await home.locator("#arena-home-connection-status").waitFor({state:"hidden",timeout:10000});
+        assert.equal(await livePanel.locator("#home-live-minute").textContent(),"42′");
+        // El servidor manda la pausa; no hay un reloj local que invente el inicio.
+        fixture={...fixture,live:{tournamentId:900,mode:"LIVE",phase:"BREAK",nextMatchId:912,remainingSeconds:14,breakSeconds:20}};
+        await page.waitForFunction(()=>document.querySelector("#arena-home")?.dataset.state==="LIVE_BREAK",null,{timeout:10000});
+        const pause=home.locator("#arena-home-break");
+        assert.equal(await livePanel.isVisible(),false);
+        assert.equal(await pause.locator("#home-break-remaining").textContent(),"14 s");
+        assert.equal(await pause.getByText("Último resultado",{exact:true}).count(),1);
+        fixture={...fixture,live:{...fixture.live,remainingSeconds:7}};
+        await page.waitForFunction(()=>document.querySelector("#home-break-remaining")?.textContent==="7 s",null,{timeout:10000});
+        // Ocultar la pestaña suspende las consultas; volver reanuda de inmediato.
+        await page.evaluate(()=>{Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});document.dispatchEvent(new Event("visibilitychange"));});
+        const hiddenCount=requestCount;
+        await page.waitForTimeout(2200);
+        assert.equal(requestCount,hiddenCount,"No debe consultar estando oculta");
+        const completed={...game,id:912,round:4,done:true,scoreA:3,scoreB:1,winnerId:901,resultSource:"LIVE"};
+        fixture={...fixture,tournament:{...tournament,status:"FINALIZADO",championId:901},matches:[first,completed],live:{tournamentId:900,mode:"LIVE",phase:"FINISHED"},finalized:2,totalGoals:7,registrationOpen:true};
+        await page.evaluate(()=>{delete document.visibilityState;document.dispatchEvent(new Event("visibilitychange"));});
+        await page.waitForFunction(()=>document.querySelector("#arena-home")?.dataset.state==="FINISHED",null,{timeout:12000});
+        assert.equal(await pause.isVisible(),false);
+        assert.equal(await livePanel.isVisible(),false);
+        assert.equal(await home.locator("#arena-home-final").isVisible(),true);
+        assert.equal(await home.locator("#arena-home-round-filter").inputValue(),"4");
+        await geometry("inicio-final-fixture",390);
+        // Falla en la primera consulta: se conserva el shell y se recupera sin recargar.
+        fail=true;
+        await page.goto(base+"/app?view=inicio",{waitUntil:"domcontentloaded"});
+        await page.locator("body.arena-ready").waitFor({timeout:25000});
+        await home.locator("#arena-home-connection-status").waitFor({state:"visible",timeout:8000});
+        fail=false;
+        await home.locator("#arena-home-retry").click();
+        await page.waitForFunction(()=>document.querySelector("#arena-home")?.dataset.state==="FINISHED",null,{timeout:12000});
+        assert.equal(await home.locator("#arena-home-connection-status").isVisible(),false);
         assert.deepEqual(errors,[]);
       }finally{await page.unroute("**/arena-data",handler);}
     }

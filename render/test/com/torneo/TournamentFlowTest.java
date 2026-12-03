@@ -189,11 +189,53 @@ public class TournamentFlowTest {
                 () -> Store.recordScore(firstLive.id, 2, 1),
                 "No se permite registrar un resultado manual durante el vivo");
 
+        Store.ArenaSnapshot mid = Store.loadArenaSnapshot(start.plusSeconds(25));
+        Map<String, Object> midLive = mid.live();
+        assertEquals("PLAYING", midLive.get("phase"));
+        assertEquals(firstLive.id, ((Number) midLive.get("matchId")).longValue());
+        assertEquals(60, midLive.get("matchSeconds"));
+        assertEquals(20, midLive.get("breakSeconds"));
+        int minute = ((Number) midLive.get("minute")).intValue();
+        assertTrue(minute > 0 && minute < 90);
+        assertFalse(midLive.containsKey("planned_score_a"));
+        assertFalse(midLive.containsKey("rng_seed"));
+        assertFalse(midLive.containsKey("plannedScoreA"));
+        assertFalse(midLive.containsKey("seed"));
+        assertTrue(mid.reports().isEmpty());
+        assertEquals(0, mid.state().finalized);
+        assertNull(mid.state().round(1).get(0).scoreA);
+        List<?> shownEvents = (List<?>) midLive.get("events");
+        long shownA = 0, shownB = 0;
+        for (Object item : shownEvents) {
+            Map<?, ?> event = (Map<?, ?>) item;
+            assertTrue(((Number) event.get("minute")).intValue() <= minute);
+            if ("GOL".equals(event.get("type"))) {
+                if ("A".equals(event.get("side"))) shownA++;
+                else shownB++;
+            }
+        }
+        assertEquals(shownA, ((Number) midLive.get("scoreA")).longValue());
+        assertEquals(shownB, ((Number) midLive.get("scoreB")).longValue());
         Store.ArenaSnapshot paused = Store.loadArenaSnapshot(start.plusSeconds(64));
         Map<String, Object> breakTime = paused.live();
         assertEquals(1, paused.state().finalized);
         assertEquals(1, paused.reports().size());
         assertEquals("BREAK", breakTime.get("phase"));
+        int remaining = ((Number) breakTime.get("remainingSeconds")).intValue();
+        assertTrue(remaining > 0 && remaining <= 20);
+        assertFalse(breakTime.containsKey("scoreA"));
+        assertFalse(breakTime.containsKey("events"));
+        MatchSimulation.Report persisted = paused.reports().get(firstLive.id);
+        assertNotNull(persisted);
+        assertEquals(persisted.events.stream().filter(event -> event.minute <= minute).count(), shownEvents.size());
+        for (Object item : shownEvents) {
+            Map<?, ?> event = (Map<?, ?>) item;
+            assertTrue(persisted.events.stream().anyMatch(saved ->
+                    saved.minute == ((Number) event.get("minute")).intValue()
+                    && saved.type.equals(event.get("type"))
+                    && saved.side.equals(event.get("side"))
+                    && saved.player.equals(event.get("player"))));
+        }
         assertEquals(1, Store.load().finalized,
                 "Solo el primer encuentro debe haberse guardado");
         // Dos espectadores consultan: no debe repetirse el resultado.

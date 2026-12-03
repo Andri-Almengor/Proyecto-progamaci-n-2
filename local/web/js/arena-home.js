@@ -23,7 +23,7 @@
   const metric = (name,value,hint="") => '<article class="home-metric"><span>'+e(name)+'</span><strong>'+e(value)+'</strong>'+(hint?'<small>'+e(hint)+'</small>':'')+'</article>';
   const cache = new Map();
   let model = null, filterBound = false, tournamentId = null, liveIdentity = null, breakIdentity = null;
-  let retryHandler = null;
+
   function section(id,html) {
     const el=$("arena-home-"+id); if(!el)return;
     if(!html){el.hidden=true;return;}
@@ -137,8 +137,29 @@
     if(!model||!model.tournament)return;
     const el=$("arena-home-result-list"),filter=$("arena-home-round-filter");if(!el||!filter)return;
     const ms=model.matches.filter(m=>filter.value==="all"||String(m.round)===filter.value);
-    const html=ms.length?ms.map(m=>card(m,model)).join(""):'<p class="home-muted">No hay encuentros de esta ronda.</p>';
-    if(cache.get("result-list")!==html){el.innerHTML=html;cache.set("result-list",html);}
+    const order=ms.map(m=>String(m.id)).join(",");
+    if(!ms.length){
+      if(cache.get("result-list-order")!=="empty"){el.innerHTML='<p class="home-muted">No hay encuentros de esta ronda.</p>';cache.set("result-list-order","empty");}
+      return;
+    }
+    if(cache.get("result-list-order")!==order){
+      el.innerHTML=ms.map(m=>card(m,model)).join("");
+      cache.set("result-list-order",order);
+      ms.forEach(m=>cache.set("result-card-"+m.id,card(m,model)));
+      return;
+    }
+    const children=Array.from(el.children);
+    ms.forEach((m,i)=>{
+      const html=card(m,model),k="result-card-"+m.id,old=children[i];
+      if(!old||cache.get(k)===html)return;
+      const active=document.activeElement;
+      const focused=old.contains(active)?Array.from(old.querySelectorAll("a")).indexOf(active):-1;
+      const template=document.createElement("template");
+      template.innerHTML=html;
+      const replacement=template.content.firstElementChild;
+      old.replaceWith(replacement);cache.set(k,html);
+      if(focused>=0)replacement.querySelectorAll("a")[focused]?.focus({preventScroll:true});
+    });
   }
   function connection(message="") {
     const el=$("arena-home-connection-status");if(!el)return;
@@ -150,16 +171,15 @@
     connection(message);
   }
   function setRetry(handler) {
-    retryHandler=handler;
     const button=$("arena-home-retry");
-    if(button)button.onclick=()=>retryHandler?.();
+    if(button)button.onclick=handler;
   }
   function render(data) {
     const s=window.ArenaHomeState.deriveHomeState(data);
     model=s;
     const host=$("arena-home");if(!host)return;host.dataset.state=s.state;
     const id=s.tournament?.id??null,filter=$("arena-home-round-filter");
-    if(id!==tournamentId){tournamentId=id;if(filter)filter.value="all";}
+    if(id!==tournamentId){tournamentId=id;if(filter)filter.value="all";cache.delete("result-list-order");}
     if(filter&&!filterBound){filter.addEventListener("change",results);filterBound=true;}
     section("hero",hero(s));
     section("overview",overview(s));
