@@ -21,3 +21,6 @@ Etapas 2–4 aprobadas en CI. Etapa 5 MySQL y navegador PostgreSQL aprobados, re
 
 ## Límites y reversión
 No se han inspeccionado producción ni dispositivos físicos. Estadísticas simuladas ilustrativas; informes históricos reconstruidos identificados. Si falla despliegue, volver al WAR/commit anterior; conservar columnas añadidas. Restaurar respaldo solo si existe pérdida comprobada y procedimiento autorizado. No fusionar automáticamente ni declarar listo con checks pendientes/fallidos.
+
+## Control de acceso
+Las comprobaciones de navegador verifican POST sin CSRF (403), vistas administrativas sin sesión (403), POST de alta administrativa con token válido de visitante (rechazo con flash y sin altas), y ausencia de teléfono/propiedad privada en el JSON de visitante. No se depende de ocultar botones en el navegador. Las pruebas se realizan únicamente en bases efímeras de CI.

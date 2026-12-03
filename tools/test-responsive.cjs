@@ -117,6 +117,22 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
 
     const denied=await page.request.post(base+"/app",{form:{action:"tournament.simulateAll"},maxRedirects:0});
     assert.equal(denied.status(),403);
+    // Un token válido no concede el rol ADMIN; los teléfonos privados tampoco salen al visitante.
+    const visitor=await data();
+    assert.equal(visitor.user,null);
+    assert.ok(visitor.csrf);
+    assert.ok(visitor.teams.every(t=>!t.phone&&!t.ownedByUser));
+    for(const view of ["admin","crear"]){
+      const forbidden=await page.request.get(base+"/app?view="+view,{maxRedirects:0});
+      assert.equal(forbidden.status(),403);
+    }
+    const roleDenied=await page.request.post(base+"/app",{form:{action:"team.adminCreate",csrf:visitor.csrf,name:"CI NO AUTORIZADO"},maxRedirects:0});
+    assert.equal(roleDenied.status(),302);
+    const flash=await page.request.get(base+"/app?view=inicio");
+    assert.ok((await flash.text()).includes("Solo el administrador puede realizar esta operación."));
+    const afterDenied=await data();
+    assert.equal(afterDenied.teams.length,visitor.teams.length);
+    assert.ok(!afterDenied.teams.some(t=>t.name==="CI NO AUTORIZADO"));
     // Vistas públicas: no se exponen opciones del administrador.
     for (const width of widths) {
       for (const [view,selector] of [
