@@ -32,8 +32,10 @@
     if(cache.get(id)!==html){
       const active=document.activeElement;
       const href=active&&el.contains(active)&&active.tagName==="A"?active.getAttribute("href"):null;
+      const controlId=active&&el.contains(active)&&active.tagName==="BUTTON"&&active.id?active.id:null;
       el.innerHTML=html;cache.set(id,html);
       if(href){Array.from(el.querySelectorAll("a")).find(a=>a.getAttribute("href")===href)?.focus({preventScroll:true});}
+      if(controlId){const control=$(controlId);if(control&&!control.disabled)control.focus({preventScroll:true});}
     }
     el.hidden=false;
   }
@@ -131,20 +133,54 @@
     if(done&&s.winnerStats&&s.runnerStats)html+='<div class="home-final-paths"><h3>Camino hacia la final</h3><div class="home-path-grid">'+finalistPath(s,s.winnerStats)+finalistPath(s,s.runnerStats)+'</div></div>';
     return html;
   }
+  // Local UI state, retained across snapshots and reset only for a new edition.
+  const scorerPageSize=8;
+  let scorerPage=1, rankingRound="all";
+  function pager(total,page){
+    const pages=Math.max(1,Math.ceil(total/scorerPageSize));
+    if(pages<=1)return "";
+    const button=(target,text,id,disabled=false,current=false)=>'<button type="button" class="home-page-button" id="home-scorer-page-'+id+'" data-scorer-page="'+target+'"'+(disabled?' disabled':'')+(current?' aria-current="page"':'')+'>'+e(text)+'</button>';
+    const visible=[...new Set([1,Math.max(1,page-1),page,Math.min(pages,page+1),pages])].sort((a,b)=>a-b);
+    return '<nav class="home-pagination" aria-label="Páginas de goleadores"><span class="home-page-count" role="status">'+((page-1)*scorerPageSize+1)+'–'+Math.min(total,page*scorerPageSize)+' de '+total+' jugadores</span><div class="home-page-controls">'+button(page-1,"Anterior","prev",page===1)+visible.map((p,i)=>(i&&p-visible[i-1]>1?'<span aria-hidden="true">…</span>':'')+button(p,String(p),p,false,p===page)).join("")+button(page+1,"Siguiente","next",page===pages)+'</div></nav>';
+  }
   function leaders(s) {
     if(!s.finalized&&!s.liveMatch)return "";
     const stats=s.summary;
     const sorted=[...s.scorers].sort((a,b)=>b.goals-a.goals||String(a.player).localeCompare(String(b.player),"es")||String(a.team).localeCompare(String(b.team),"es"));
+    scorerPage=Math.max(1,Math.min(Math.max(1,Math.ceil(sorted.length/scorerPageSize)),scorerPage));
+    const visible=sorted.slice((scorerPage-1)*scorerPageSize,scorerPage*scorerPageSize);
     return '<div class="home-sports-columns"><div class="home-scorers-panel">'+label("Estadísticas simuladas","Tabla de goleo individual",s.liveMatch?"Incluye los goles revelados del partido en vivo.":stats.reconstructed?"Incluye informes históricos reconstruidos.":"Goles registrados en las cronologías disponibles.")+
-      (s.topScorers.length?'<div class="home-top-scorers"><h3>'+ (s.topScorers.length===1?"Máximo goleador":"Máximos goleadores empatados")+'</h3><div class="home-clubs">'+s.topScorers.map(x=>'<article class="home-scorer-spotlight"><span class="home-scorer-medal">'+icon("military_tech")+'</span><div><p class="home-kicker">Máximo goleador</p><strong>'+e(x.player)+'</strong><p class="home-muted">'+e(x.team)+'</p></div><b class="home-goal-total">'+n(x.goals)+'<small>goles</small></b></article>').join("")+'</div></div>':"")+
-      (sorted.length?'<div class="home-leaders">'+sorted.map(x=>'<div class="home-leader-row"><span class="home-leader-rank">'+(sorted.findIndex(y=>y.goals===x.goals)+1)+'</span><div class="home-leader-name"><strong>'+e(x.player)+'</strong><span>'+e(x.team)+'</span></div><div class="home-leader-bar" aria-hidden="true"><i style="width:'+(sorted[0].goals>0?Math.max(0,Math.min(100,100*x.goals/sorted[0].goals)):0)+'%"></i></div><b>'+n(x.goals)+' goles</b></div>').join("")+'</div>':'<p class="home-muted">No hay goleadores disponibles.</p>')+
-      (s.bestAttacks.length?'<div class="home-best-attack"><h3>'+ (s.bestAttacks.length>1?"Mejores ataques empatados":"Mejor ataque")+'</h3><p>'+s.bestAttacks.map(x=>e(x.team.name)).join(" · ")+' — '+n(s.bestAttacks[0].gf)+' goles en partidos finalizados.</p></div>':"")+'</div><div class="home-discipline-panel">'+label("Disciplina y control","Disciplina del torneo","Faltas de informes finalizados; el modelo no registra tarjetas.")+'<div class="home-discipline-count">'+icon("gavel")+'<strong>'+e(covered(stats.fouls,stats.coverage.fouls,stats.expected))+'</strong><span>Faltas registradas</span></div><div class="home-discipline-cards"><div><i class="home-card-yellow" aria-hidden="true"></i><span>Amarillas</span><strong>No registradas</strong></div><div><i class="home-card-red" aria-hidden="true"></i><span>Rojas</span><strong>No registradas</strong></div></div></div></div>';
+      (s.topScorers.length?'<div class="home-top-scorers"><h3>'+(s.topScorers.length===1?"Máximo goleador":"Máximos goleadores empatados")+'</h3><div class="home-clubs">'+s.topScorers.slice(0,2).map(x=>'<article class="home-scorer-spotlight"><span class="home-scorer-medal">'+icon("military_tech")+'</span><div><p class="home-kicker">Máximo goleador</p><strong>'+e(x.player)+'</strong><p class="home-muted">'+e(x.team)+'</p></div><b class="home-goal-total">'+n(x.goals)+'<small>goles</small></b></article>').join("")+'</div>'+(s.topScorers.length>2?'<p class="home-muted">'+s.topScorers.length+' jugadores comparten el primer puesto. Consultá todos en la tabla.</p>':'')+'</div>':"")+
+      (sorted.length?'<div class="home-leader-heading" aria-hidden="true"><span>Pos.</span><span>Jugador / club</span><span>Goles</span></div><div id="home-scorer-list" class="home-leaders">'+visible.map(x=>'<div class="home-leader-row"><span class="home-leader-rank">'+(sorted.findIndex(y=>y.goals===x.goals)+1)+'</span><div class="home-leader-name"><strong>'+e(x.player)+'</strong><span>'+e(x.team)+'</span></div><div class="home-leader-bar" aria-hidden="true"><i style="width:'+(sorted[0].goals>0?Math.max(0,Math.min(100,100*x.goals/sorted[0].goals)):0)+'%"></i></div><b>'+n(x.goals)+' goles</b></div>').join("")+'</div>'+pager(sorted.length,scorerPage):'<p class="home-muted">No hay goleadores disponibles.</p>')+
+      (s.bestAttacks.length?'<div class="home-best-attack"><h3>'+(s.bestAttacks.length>1?"Mejores ataques empatados":"Mejor ataque")+'</h3><p>'+s.bestAttacks.map(x=>e(x.team.name)).join(" · ")+' — '+n(s.bestAttacks[0].gf)+' goles en partidos finalizados.</p></div>':"")+'</div><div class="home-discipline-panel">'+label("Disciplina y control","Disciplina del torneo","Faltas de informes finalizados; el modelo no registra tarjetas.")+'<div class="home-discipline-count">'+icon("gavel")+'<strong>'+e(covered(stats.fouls,stats.coverage.fouls,stats.expected))+'</strong><span>Faltas registradas</span></div><div class="home-discipline-cards"><div><i class="home-card-yellow" aria-hidden="true"></i><span>Amarillas</span><strong>No registradas</strong></div><div><i class="home-card-red" aria-hidden="true"></i><span>Rojas</span><strong>No registradas</strong></div></div></div></div>';
   }
   function rankings(s) {
     if(!s.finalized||!s.rankings.length)return "";
-    const status=x=>x.status==="CHAMPION"?"Campeón":x.status==="RUNNER_UP"?"Subcampeón":x.status==="ELIMINATED"?"Eliminado · "+round(x.eliminatedRound):"En competencia · "+round(x.roundReached);
-    return label("Participantes","Desempeño por ronda","Eliminación directa: los equipos eliminados en una misma ronda no reciben posiciones de liga ni un puesto tercero o cuarto.")+'<div class="home-rankings">'+s.rankings.map(x=>'<article class="home-ranking-row" data-team-status="'+e(x.status)+'"><div class="home-ranking-identity">'+team(x.team.name,x.team.shield)+'<small class="home-ranking-status">'+e(status(x))+'</small></div><dl>'+[["PJ",x.played],["V",x.wins],["D",x.losses],["GF",x.gf],["GC",x.ga],["DG",x.difference]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+n(v)+'</dd></div>').join("")+'</dl><div class="home-ranking-stats"><small>Posesión: '+e(covered(x.stats.possession,x.stats.possessionCovered,x.stats.expected,percentage))+'</small><small>Precisión de tiro: '+e(covered(x.stats.accuracy,x.stats.accuracyCovered,x.stats.expected,percentage))+'</small></div></article>').join("")+'</div>';
+    const status=x=>x.status==="CHAMPION"?"Campeón":x.status==="RUNNER_UP"?"Subcampeón":x.status==="ELIMINATED"?"Eliminado":"En competencia";
+    const groups=[4,3,2,1].map(r=>({round:r,items:s.rankings.filter(x=>x.roundReached===r)})).filter(g=>g.items.length);
+    if(rankingRound!=="all"&&!groups.some(g=>String(g.round)===rankingRound))rankingRound="all";
+    const filter=(id,name,count)=>'<button type="button" id="home-ranking-filter-'+id+'" data-ranking-round="'+id+'" aria-pressed="'+(rankingRound===String(id))+'" class="home-round-tab">'+e(name)+' <span>'+n(count)+'</span></button>';
+    const row=x=>'<article class="home-ranking-row" data-team-status="'+e(x.status)+'"><div class="home-ranking-identity">'+team(x.team.name,x.team.shield)+'<small class="home-ranking-status">'+e(status(x))+'</small></div><dl>'+[["PJ",x.played],["V",x.wins],["D",x.losses],["GF",x.gf],["GC",x.ga],["DG",x.difference]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+n(v)+'</dd></div>').join("")+'</dl><div class="home-ranking-stats"><span>Posesión <b>'+e(covered(x.stats.possession,x.stats.possessionCovered,x.stats.expected,percentage))+'</b></span><span>Precisión <b>'+e(covered(x.stats.accuracy,x.stats.accuracyCovered,x.stats.expected,percentage))+'</b></span></div></article>';
+    return label("Participantes","Desempeño por ronda","Consultá los clubes según la fase alcanzada. No se asignan puestos de liga ni tercero o cuarto.")+
+      '<div class="home-round-tabs" role="group" aria-label="Filtrar desempeño por ronda">'+filter("all","Todos",s.rankings.length)+groups.map(g=>filter(g.round,round(g.round),g.items.length)).join("")+'</div>'+
+      '<div class="home-rankings">'+groups.map(g=>'<div class="home-ranking-group" data-ranking-group="'+g.round+'"'+(rankingRound!=="all"&&rankingRound!==String(g.round)?' hidden':'')+'><div class="home-ranking-group-head"><h3>'+e(round(g.round))+'</h3><span>'+g.items.length+' '+(g.items.length===1?"equipo":"equipos")+'</span></div>'+g.items.map(row).join("")+'</div>').join("")+'</div><p class="home-ranking-legend home-muted">PJ: partidos jugados · V: victorias · D: derrotas · GF: goles a favor · GC: goles en contra · DG: diferencia de goles.</p>';
   }
+  document.addEventListener("click",event=>{
+    const button=event.target?.closest?.("#arena-home [data-scorer-page],#arena-home [data-ranking-round]");
+    if(!button||button.disabled||!model)return;
+    const id=button.id;
+    if(button.dataset.scorerPage!==undefined){
+      scorerPage=Number(button.dataset.scorerPage);
+      section("leaders",leaders(model));
+    }else{
+      rankingRound=button.dataset.rankingRound;
+      section("team-rankings",rankings(model));
+    }
+    window.ArenaIcons?.refresh?.();
+    const control=$(id);
+    if(control&&!control.disabled)control.focus({preventScroll:true});
+    else if(button.dataset.scorerPage!==undefined)$("home-scorer-page-"+scorerPage)?.focus({preventScroll:true});
+  });
   // Stable DOM for the duration of an encounter. Only its values and event list change.
   function patchText(id,value) {
     const el=$(id), text=String(value??"—");if(el&&el.textContent!==text)el.textContent=text;
@@ -250,7 +286,7 @@
     model=s;
     const host=$("arena-home");if(!host)return;host.dataset.state=s.state;
     const id=s.tournament?.id??null,filter=$("arena-home-round-filter");
-    if(id!==tournamentId){tournamentId=id;if(filter)filter.value="all";cache.delete("result-list-order");}
+    if(id!==tournamentId){tournamentId=id;scorerPage=1;rankingRound="all";if(filter)filter.value="all";cache.delete("result-list-order");}
     if(filter&&!filterBound){filter.addEventListener("change",results);filterBound=true;}
     // Keep DOM/tab order aligned with visual reading order; move only on state-family change.
     const registrationNode=$("arena-home-registration"), upcomingNode=$("arena-home-upcoming");
