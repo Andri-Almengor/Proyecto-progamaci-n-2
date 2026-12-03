@@ -1267,7 +1267,7 @@
       const quickAdd = $("#arena-quick-add-team", registry);
       const quickForm = quickAdd ? $("form", quickAdd) : null;
       if (quickForm) {
-        $("input, button", quickForm).forEach((element) => {
+        quickForm.querySelectorAll("input, button").forEach((element) => {
           if (element.type !== "hidden") element.disabled = active;
         });
         quickForm.setAttribute("aria-disabled", String(active));
