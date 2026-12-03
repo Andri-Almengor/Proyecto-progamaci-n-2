@@ -299,7 +299,7 @@ public final class Store {
         }
     }
 
-    /** Aprueba o rechaza con control transaccional del máximo de 16 aprobados. */
+    /** Aprueba o rechaza un club; el límite de 16 aplica al cuadro, no al catálogo. */
     public static void setApproval(long teamId, boolean approve)
             throws SQLException, RuleException {
         try (Connection c = DB.open()) {
@@ -324,9 +324,9 @@ public final class Store {
                     }
                 }
                 if (current == null) throw new RuleException("No se encontró el equipo.");
-                if (approve) {
-                    int count;
-                    try (PreparedStatement p =
+                // La aprobación significa que un equipo puede ser invitado. No limita
+                // el catálogo a 16: esos 16 se seleccionan al CREAR cada torneo.
+                try (PreparedStatement p =
                                     c.prepareStatement(
                                             "SELECT COUNT(*) FROM teams WHERE status='APROBADO'");
                             ResultSet r = p.executeQuery()) {
@@ -403,10 +403,11 @@ public final class Store {
                         ResultSet r = p.executeQuery()) {
                     while (r.next()) approved.add(r.getLong(1));
                 }
-                if (approved.size() != 16 || !approved.equals(selected))
+                if (!approved.containsAll(selected))
                     throw new RuleException(
-                            "Debe haber exactamente 16 equipos aprobados y todos deben estar"
-                                + " seleccionados.");
+                            "Los 16 participantes deben ser equipos aprobados.");
+                // Un catálogo de 20+ clubes puede tener varios aprobados; solo entran
+                // al cuadro los 16 ID seleccionados explícitamente por el administrador.
                 long tournamentId;
                 try (PreparedStatement p =
                         c.prepareStatement(
@@ -429,14 +430,14 @@ public final class Store {
                         c.prepareStatement(
                                 "INSERT INTO tournament_teams (tournament_id, team_id) VALUES (?,"
                                     + " ?)")) {
-                    for (long id : approved) {
+                    for (long id : selected) {
                         p.setLong(1, tournamentId);
                         p.setLong(2, id);
                         p.addBatch();
                     }
                     p.executeBatch();
                 }
-                List<Long> shuffled = new ArrayList<>(approved);
+                List<Long> shuffled = new ArrayList<>(selected);
                 Collections.shuffle(shuffled, RANDOM);
                 try (PreparedStatement p =
                         c.prepareStatement(
