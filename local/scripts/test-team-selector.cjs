@@ -1,0 +1,53 @@
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const path = require("node:path");
+const root = path.resolve(__dirname, "..");
+const runtime = fs.readFileSync(path.join(root, "web/js/stitch-runtime.js"),"utf8");
+const create = fs.readFileSync(path.join(root,"web/WEB-INF/views/arena/create.jsp"),"utf8");
+const store = fs.readFileSync(path.join(root,"src/java/com/torneo/Store.java"),"utf8");
+const icons = fs.readFileSync(path.join(root,"web/js/arena-icons.js"),"utf8");
+assert.doesNotThrow(() => new vm.Script(runtime));
+assert.doesNotThrow(() => new vm.Script(icons));
+assert.match(runtime,/Elegir 16 al azar/);
+assert.match(runtime,/Limpiar selección/);
+assert.match(runtime,/const checked = \(\) => boxes\.filter/);
+assert.match(runtime,/shuffled\.slice\(0, 16\)/);
+assert.match(runtime,/boxes\.forEach\(\(input\) => input\.checked = false\)/);
+assert.doesNotMatch(runtime, /name="teamIds" value="\$\{t\.id\}" checked/);
+assert.match(store,/approved\.containsAll\(selected\)/);
+assert.match(store,/for \(long id : selected\)/);
+assert.doesNotMatch(store,/approved\.size\(\) != 16/);
+assert.match(create, /<%@ include file="partials\/header\.jspf" %>/);
+assert.doesNotMatch(create, /href="#" data-path="panel-de-administracion"/);
+
+// El catálogo de equipos es independiente: 20 habilitados y solo 16 clasificados.
+const seed = fs.readFileSync(path.join(root,"database/seeds/demo_20_equipos.sql"),"utf8");
+assert.match(seed,/Deportivo Saprissa/);
+assert.match(seed,/Club Sport Cartaginés/);
+assert.match(seed,/Inter San Carlos/);
+assert.match(seed,/20 APROBADOS/);
+assert.doesNotMatch(seed,/CASE WHEN @aprobados_antes/);
+
+// Ningún ícono depende de cargar remotamente la fuente Material Symbols.
+let svg = null;
+const icon = {
+  nodeType: 1, tagName: "SPAN", className: "material-symbols-outlined text-[20px]",
+  textContent: "sports_soccer", classList: {contains: (x)=>x==="material-symbols-outlined"},
+  replaceWith(value) {svg=value;}
+};
+const doc = {
+  readyState:"complete", documentElement:{},
+  body: {nodeType:1,classList:{contains:()=>false},
+    querySelectorAll:()=>[icon]},
+  createElementNS() {return {attrs:{},setAttribute(k,v){this.attrs[k]=v;},
+    set innerHTML(v){this.svg=v;}};}
+};
+const observer={observe(){}};
+vm.runInNewContext(icons,{document:doc,window:{},MutationObserver:class {constructor(){} observe(){}}});
+assert.ok(svg);
+assert.equal(svg.attrs["aria-hidden"],"true");
+assert.match(svg.svg, /<circle/);
+assert.doesNotMatch(svg.svg,/sports_soccer/);
+console.log("OK: selección libre, sorteo, catálogo CR e íconos SVG sin CDN.");
