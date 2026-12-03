@@ -11,8 +11,13 @@ function runTests(derive,assert) {
  const done={...game,done:true,scoreA:3,scoreB:1,winnerId:1,resultSource:"MANUAL"};
  const partial={...base,matches:[done,{...final,aId:1,bId:2}]};
  const q=derive(partial);assert(q.state==="ACTIVE_PARTIAL"&&q.finalState==="READY"&&q.finalizedGoals===4&&q.averageGoals===4,"partial");
- const live={tournamentId:10,phase:"PLAYING",matchId:12,minute:30,scoreA:1,scoreB:0,events:[{minute:20},{minute:50}]};
+ const live={tournamentId:10,phase:"PLAYING",matchId:12,minute:30,scoreA:1,scoreB:0,remainingSeconds:40,first:{possessionA:60,possessionB:40,passesA:12,passesB:8},second:{possessionA:25,possessionB:75,passesA:99,passesB:99},events:[{minute:20},{minute:50}]};
  const playing=derive({...partial,live});assert(playing.state==="LIVE_PLAYING"&&playing.finalState==="PLAYING"&&playing.totalGoals===5&&playing.averageGoals===4&&playing.liveMatch.events.length===1,"live");
+ assert(playing.liveMatch.remainingSeconds===40&&playing.liveMatch.metrics[0].a===60&&playing.liveMatch.metrics[1].a===12,"first half excludes second half");
+ const late=derive({...partial,live:{...live,minute:60,second:{possessionA:40,possessionB:60,passesA:4,passesB:5}}});
+ assert(late.liveMatch.metrics[0].a===55&&late.liveMatch.metrics[0].b===45&&late.liveMatch.metrics[1].a===16,"weighted possession and cumulative passes");
+ const missing=derive({...partial,live:{...live,minute:0,first:null,second:null}});
+ assert(missing.liveMatch.metrics.every(m=>m.a===null&&m.b===null),"missing stats unknown");
  assert(derive({...partial,live:{...live,tournamentId:99}}).state==="ACTIVE_PARTIAL","stale live");
  const paused=derive({...partial,live:{tournamentId:10,phase:"BREAK",nextMatchId:12,remainingSeconds:15}});assert(paused.state==="LIVE_BREAK"&&paused.breakInfo.remainingSeconds===15,"break");
  const finalDone={...final,aId:1,bId:2,done:true,scoreA:2,scoreB:1,winnerId:1,resultSource:"LIVE"};

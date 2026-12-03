@@ -1632,30 +1632,59 @@
   }
 
   /** Consulta periódicamente y sincroniza a todos los espectadores sin recargar. */
+  /** Bound the whole response (headers and JSON body), not only fetch headers. */
+  async function fetchArenaData(controller, timeoutMs) {
+    const timeout=window.setTimeout(()=>controller.abort(),timeoutMs);
+    try {
+      const response=await fetch(base+"/arena-data",{
+        credentials:"same-origin",headers:{Accept:"application/json"},
+        cache:"no-store",signal:controller.signal
+      });
+      if(!response.ok)throw new Error("La consulta del torneo falló");
+      const data=await response.json();
+      if(!data.ok)throw new Error(data.error||"No fue posible consultar el torneo.");
+      if(controller.signal.aborted)throw new DOMException("Consulta cancelada","AbortError");
+      return data;
+    }finally{window.clearTimeout(timeout);}
+  }
+
+  let livePollStarted=false;
   function startLivePolling() {
-    if (!["home", "bracket", "admin", "match"].includes(page)) return;
-    async function poll() {
-      if (document.visibilityState === "hidden") {
-        window.setTimeout(poll, 5000);
-        return;
-      }
-      let interval = 4500;
-      try {
-        const response = await fetch(base + "/arena-data", {
-          credentials: "same-origin", headers: { Accept: "application/json" },
-          cache: "no-store"
-        });
-        if (!response.ok) throw new Error("La consulta en vivo falló");
-        const d = await response.json();
-        if (!d.ok) throw new Error(d.error);
+    if(livePollStarted||!["home","bracket","admin","match"].includes(page))return;
+    livePollStarted=true;
+    let timer=null,controller=null,disposed=false,resumeRequested=false,failures=0;
+    const available=()=>!disposed&&document.visibilityState!=="hidden"&&navigator.onLine!==false;
+    const notice=message=>{if(page==="home")window.ArenaHome.connection(message);};
+    function cancelTimer(){if(timer!==null){window.clearTimeout(timer);timer=null;}}
+    function schedule(delay){
+      cancelTimer();
+      if(!available())return;
+      timer=window.setTimeout(()=>{timer=null;void poll();},delay);
+    }
+    function requestImmediate(){
+      if(!available())return;
+      if(controller){resumeRequested=true;return;}
+      schedule(0);
+    }
+    function pause(){
+      cancelTimer();resumeRequested=false;
+      if(controller)controller.abort();
+    }
+    async function poll(){
+      if(controller||!available())return;
+      controller=new AbortController();
+      let interval=5500;
+      try{
+        const d=await fetchArenaData(controller,10000);
+        if(controller.signal.aborted||!available())return;
         const old = state.data;
         if (page !== "home" && (old?.tournament?.id ?? null) !== (d.tournament?.id ?? null)) {
           location.reload();
           return;
         }
-        state.data = d;
         decorateNav(d);
         if (page === "home") drawHome(d);
+        state.data = d;
         if (page === "bracket") {
           updateLiveBracket(d);
           const drawer = $("#match-drawer");
@@ -1685,36 +1714,38 @@
           // cuando avanza cada clasificado, sin borrar formularios cada segundo.
           drawAdmin(d);
         }
-        interval = d.live?.phase === "PLAYING" ? 1500
-          : d.live?.phase === "BREAK" ? 2500 : 5500;
-      } catch (error) {
-        console.warn("Sincronización en vivo:", error);
-        if (page === "home") window.ArenaHome.connection("No se pudo sincronizar. Se conservan los últimos datos disponibles.");
-        interval = 6500;
+
+        failures=0;
+        interval=d.live?.phase==="PLAYING"?1500:d.live?.phase==="BREAK"?1000:5500;
+      }catch(error){
+        if(available()){
+          console.warn("Sincronización en vivo:",error);
+          failures++;
+          notice(state.data?"Conexión interrumpida. Se conservan los últimos datos; intentando reconectar.":"No se pudo consultar el torneo. Intentando reconectar.");
+          interval=Math.min(15000,1500*Math.pow(2,Math.min(failures,4)));
+        }
+      }finally{
+        controller=null;
+        const now=resumeRequested;resumeRequested=false;
+        schedule(now?0:interval);
       }
-      window.setTimeout(poll, interval);
     }
-    window.setTimeout(poll, 1500);
+    document.addEventListener("visibilitychange",()=>{
+      if(document.visibilityState==="hidden")pause();else requestImmediate();
+    });
+    window.addEventListener("offline",()=>{pause();notice("Sin conexión. Los datos mostrados no se están actualizando.");});
+    window.addEventListener("online",requestImmediate);
+    window.addEventListener("pagehide",()=>{disposed=true;pause();});
+    window.addEventListener("pageshow",event=>{if(event.persisted){disposed=false;requestImmediate();}});
+    if(page==="home")window.ArenaHome.setRetry(requestImmediate);
+    if(navigator.onLine===false)notice("Sin conexión. Esperando que se restablezca la red.");
+    schedule(state.data?1500:0);
   }
 
   /** Consulta /arena-data y activa la página y sus animaciones. */
   async function initialize() {
     try {
-      const ctrl = new AbortController(),
-        timeout = setTimeout(() => ctrl.abort(), 16000);
-      let response;
-      try {
-        response = await fetch(`${base}/arena-data`, {
-          credentials: "same-origin",
-          signal: ctrl.signal,
-          headers: { Accept: "application/json" },
-        });
-      } finally {
-        clearTimeout(timeout);
-      }
-      const data = await response.json();
-      if (!response.ok || !data.ok)
-        throw new Error(data.error || "No fue posible consultar el torneo.");
+      const data = await fetchArenaData(new AbortController(),16000);
       state.data = data;
       decorateNav(data);
       if (data.live?.migrationRequired && data.user?.admin) {
@@ -1742,11 +1773,11 @@
       startLivePolling();
     } catch (e) {
       console.error("Error cargando las estadísticas de torneo:", e);
-      bannerError(
-        e.name === "AbortError"
-          ? "La base de datos tardó demasiado en responder. Intentá actualizar la página."
-          : e.message,
-      );
+      const message=e.name==="AbortError"?"La base de datos tardó demasiado en responder.":e.message;
+      if(page==="home"&&window.ArenaHome){
+        window.ArenaHome.unavailable(message);
+        startLivePolling();
+      }else bannerError(message);
     } finally {
       await readyForTypography();
       reveal();
