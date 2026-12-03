@@ -118,3 +118,6 @@ body[data-arena-page="admin"] :is(button,a,input,select):focus-visible{outline:2
  body[data-arena-page="admin"] .admin-match-score{min-width:40px;padding:.45rem .3rem;font-size:.85rem}
  body[data-arena-page="admin"] .admin-pagination>div{width:100%}
 }
+
+body[data-arena-page="admin"] .admin-editorial-canvas{width:100%;box-sizing:border-box}
+body[data-arena-page="admin"] .admin-match-row:focus-within{border-bottom-color:var(--admin-accent)}

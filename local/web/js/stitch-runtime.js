@@ -773,6 +773,9 @@
     const approved=teams.length?teams.filter(t=>t.status==="APROBADO").length:Number(d.approved||0);
     const total=matches.length, pending=active?total-finalized:0;
     const content=management?$("#admin-match-content",management)||management.children[1]:null;
+    const focused=document.activeElement;
+    const focusDraft=focused?.closest?.("form[data-admin-edit]");
+    const focusKey=focusDraft&&content?.contains(focusDraft)?{id:focusDraft.dataset.adminEdit,name:focused.name}:null;
     if(content)adminRememberDrafts(content);
     if(!adminUI.initialized||adminUI.edition!==edition){
       adminUI.initialized=true;adminUI.edition=edition;adminUI.round="all";adminUI.matchPage=1;
@@ -780,7 +783,7 @@
       adminUI.drafts.clear();adminUI.expanded.clear();
     }
     for(const m of matches)if(m.done||runningLive){adminUI.drafts.delete(String(m.id));adminUI.expanded.delete(String(m.id));}
-    if(runningLive&&adminUI.status==="ready"){adminUI.status="all";adminUI.matchPage=1;}
+    if((runningLive&&adminUI.status==="ready")||(!runningLive&&["live","scheduled"].includes(adminUI.status))){adminUI.status="all";adminUI.matchPage=1;}
     const editionLabel=$("#admin-edition");
     if(editionLabel)editionLabel.textContent=d.tournament?.name||"Prepará tu próxima competición.";
     const tournamentStatus=$("#admin-tournament-status");
@@ -871,6 +874,7 @@
         }
       };
       renderMatches();
+      if(focusKey&&["scoreA","scoreB"].includes(focusKey.name))$('[data-admin-edit="'+focusKey.id+'"] input[name="'+focusKey.name+'"]',content)?.focus({preventScroll:true});
     }
     if(registry){
       const quickAdd=$("#arena-quick-add-team",registry),quickForm=quickAdd?$("form",quickAdd):null;

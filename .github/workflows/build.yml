@@ -423,7 +423,9 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-          cache-dependency-path: render/pom.xml
+          cache-dependency-path: |
+            local/pom.xml
+            render/pom.xml
       - name: Ejecutar tests Java y torneo completo en PostgreSQL
         env:
           DB_HOST: 127.0.0.1
