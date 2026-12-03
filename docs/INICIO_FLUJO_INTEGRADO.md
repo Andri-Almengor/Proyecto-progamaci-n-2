@@ -1,0 +1,3 @@
+# Inicio integrado
+
+Se eliminan superficies y bordes redundantes desde la gran final. Se conservan campeón, inscripción y tarjetas independientes de partidos. Goleo: 8 jugadores por página, rango visible, controles accesibles, empates con posición compartida, máximo dos destacados con aviso si hay más empatados, todos consultables por páginas. Se conserva página durante polling, se ajusta al total y se reinicia al cambiar torneo. Desempeño agrupado por fase alcanzada con filtros, tabla adaptable y leyenda; no inventa puestos. Se conserva el filtro durante polling. Sin cambios de hero, indicadores, footer, backend ni datos. Pruebas Chromium ampliadas; CI pendiente.
