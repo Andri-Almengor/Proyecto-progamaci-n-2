@@ -234,6 +234,14 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
         assert.equal(await home.locator(".home-top-scorers article").count(),2);
         assert.equal(await home.locator(".home-path").count(),2);
         assert.equal(await home.locator(".home-final-stat").count(),1);
+        assert.equal(await home.locator(".home-final-compare").count(),6);
+        assert.equal(await home.locator(".home-finalist-winner").count(),1);
+        assert.equal(await home.locator(".home-final-compare .home-stat-track").count(),6);
+        assert.equal(await home.locator("#arena-home-final .home-score-column .home-score").textContent(),"3 – 1");
+        assert.equal(await home.locator("#arena-home-hero.home-editorial-lower,#arena-home-overview.home-editorial-lower").count(),0);
+        assert.equal(await home.locator(".home-editorial-lower #arena-home-hero,.home-editorial-lower #arena-home-overview").count(),0);
+        assert.equal(await home.locator(".home-discipline-cards strong").allTextContents().then(x=>x.every(v=>v==="No registradas")),true);
+        assert.equal(await home.locator(".home-leader-rank").allTextContents().then(x=>x.every(v=>v==="1")),true);
         assert.equal(await home.locator("#arena-home-overview").getByText("Modalidad mixta",{exact:true}).count(),1);
         assert.equal(await home.locator("#arena-home-final a[href*='id=912'][href*='play=1']").count(),1);
         assert.equal(await home.locator("#arena-home-final").getByText("Ver repetición",{exact:true}).count(),1);
