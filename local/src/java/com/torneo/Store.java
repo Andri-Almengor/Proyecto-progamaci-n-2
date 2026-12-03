@@ -324,20 +324,8 @@ public final class Store {
                     }
                 }
                 if (current == null) throw new RuleException("No se encontró el equipo.");
-                // La aprobación significa que un equipo puede ser invitado. No limita
-                // el catálogo a 16: esos 16 se seleccionan al CREAR cada torneo.
-                try (PreparedStatement p =
-                                    c.prepareStatement(
-                                            "SELECT COUNT(*) FROM teams WHERE status='APROBADO'");
-                            ResultSet r = p.executeQuery()) {
-                        r.next();
-                        count = r.getInt(1);
-                    }
-                    if (!"APROBADO".equals(current) && count >= 16)
-                        throw new RuleException(
-                                "Solo pueden existir 16 equipos aprobados para el siguiente"
-                                    + " torneo.");
-                }
+                // El catálogo admite más de 16 aprobados. El límite se comprueba
+                // únicamente cuando se seleccionan participantes del torneo.
                 try (PreparedStatement p =
                         c.prepareStatement("UPDATE teams SET status=? WHERE id=?")) {
                     p.setString(1, approve ? "APROBADO" : "RECHAZADO");
