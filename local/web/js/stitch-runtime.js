@@ -677,9 +677,10 @@
     const replay = $("#btn-replay-sim"),
       details = $("#btn-view-stats");
     if (replay) {
-      replay.disabled = !m.done;
+      replay.disabled = !m.done && !inProgress;
+      replay.innerHTML = '<span class="material-symbols-outlined text-[16px]">play_circle</span> '+(inProgress?"Ver partido en vivo · 2D":"REPRODUCIR SIMULACIÓN (REPLAY 2D)");
       replay.onclick = () =>
-        (location.href = go("partido", `&id=${m.id}&play=1`));
+        (location.href = go("partido", "&id="+m.id+(inProgress?"&live=1":"&play=1")));
     }
     if (details) {
       details.disabled = !m.done;
@@ -840,7 +841,7 @@
           const editable=active&&status==="ready";
           const actions=m.done?'<a class="admin-btn admin-btn-outline" href="'+go("partido","&id="+encodeURIComponent(id))+'">'+adminIcon("receipt_long")+' Ficha técnica</a>':editable?
             '<form method="post" action="'+base+'/app" data-sim-form>'+token+'<input type="hidden" name="action" value="match.simulate"><input type="hidden" name="matchId" value="'+esc(id)+'"><button type="submit" class="admin-btn admin-btn-primary">'+adminIcon("bolt")+' Simular</button></form><button type="button" class="admin-btn admin-btn-outline" data-admin-expand="'+esc(id)+'" aria-expanded="'+adminUI.expanded.has(id)+'" aria-controls="admin-edit-'+esc(id)+'">'+adminIcon("edit")+' Marcador</button>':
-            '<span class="admin-row-hint">'+(status==="live"?"Seguí el encuentro en el marcador en vivo.":status==="scheduled"?"Gestionado por la transmisión.":"Esperando clasificados.")+'</span>';
+            '<span class="admin-row-hint">'+(status==="live"?"Seguí el encuentro en vivo desde Inicio o Cuadro.":status==="scheduled"?"Gestionado por la transmisión.":"Esperando clasificados.")+'</span>';
           return '<article class="arena-admin-match admin-match-row" data-admin-match-id="'+esc(id)+'" data-admin-status="'+status+'"><div class="admin-match-meta"><span>'+esc(adminRoundNames[m.round]||"Ronda")+' · Llave '+esc(m.position)+'</span><span class="admin-status" data-tone="'+status+'">'+esc(labels[status])+'</span></div><div class="admin-match-line">'+team(m.aName,m.aShield)+'<b class="admin-match-score">'+score+'</b>'+team(m.bName,m.bShield)+'<div class="admin-match-actions">'+actions+'</div></div>'+
             (editable?'<details class="admin-edit" id="admin-edit-'+esc(id)+'"'+(adminUI.expanded.has(id)?' open':'')+'><summary class="admin-edit-summary">Registrar marcador</summary><form method="post" action="'+base+'/app" class="arena-admin-result" data-admin-edit="'+esc(id)+'">'+token+'<input type="hidden" name="action" value="match.result"><input type="hidden" name="matchId" value="'+esc(id)+'"><div><label>'+esc(m.aName||"Local")+'<input type="number" inputmode="numeric" min="0" max="999" name="scoreA" value="'+esc(vals[0])+'" required></label><label>'+esc(m.bName||"Visitante")+'<input type="number" inputmode="numeric" min="0" max="999" name="scoreB" value="'+esc(vals[1])+'" required></label></div><button class="admin-btn admin-btn-primary" type="submit">'+adminIcon("task_alt")+' Confirmar y avanzar</button><p class="admin-form-error" role="alert" hidden></p></form></details>':'')+'</article>';
         }).join("");
@@ -926,7 +927,7 @@
     }
     const main = $("main");
     if (m.live && d.live?.phase === "PLAYING") {
-      location.replace(go("cuadro", "&focusMatch=" + m.id));
+      if(!window.ArenaLiveWatch?.open(d,m.id))bannerError("No se pudo iniciar el visor en vivo. Volvé al cuadro e intentá nuevamente.");
       return;
     }
     if (!m.done || !m.report) {
@@ -1440,7 +1441,7 @@
    * Usa únicamente goles/eventos hasta el minuto actual recibido del servidor.
    */
   function renderLivePanel(d) {
-    if (page === "home") return; // Inicio tiene sus propios componentes semánticos.
+    if (page === "home" || (page==="match"&&window.ArenaLiveWatch?.active())) return;
     const main = $("main");
     if (!main) return;
     let panel = $("#arena-live-panel");
@@ -1504,7 +1505,7 @@
       '</div><div class="arena-live-events">' +
       (events || 'Aún no hay eventos.') +
       '</div><p class="mt-2"><a href="' + go("cuadro", "&focusMatch=" + match.id) +
-      '">Ver en el cuadro completo</a> · Datos simulados</p>';
+      '">Ver en el cuadro completo</a> · <a class="arena-action-secondary" href="'+go("partido","&id="+match.id+"&live=1")+'">Ver partido en vivo · 2D</a> · Datos simulados</p>';
   }
 
   /**
@@ -1592,7 +1593,7 @@
     livePollStarted=true;
     let timer=null,controller=null,disposed=false,resumeRequested=false,failures=0;
     const available=()=>!disposed&&document.visibilityState!=="hidden"&&navigator.onLine!==false;
-    const notice=message=>{if(page==="home")window.ArenaHome.connection(message);};
+    const notice=message=>{if(page==="home")window.ArenaHome.connection(message);if(page==="match"&&message)window.ArenaLiveWatch?.disconnect(message);};
     function cancelTimer(){if(timer!==null){window.clearTimeout(timer);timer=null;}}
     function schedule(delay){
       cancelTimer();
@@ -1638,7 +1639,8 @@
           const matchId = Number(new URLSearchParams(location.search).get("id"));
           const previous = old?.matches?.find((m) => m.id === matchId);
           const current = d.matches.find((m) => m.id === matchId);
-          if (previous?.live && current?.done) {
+          if(window.ArenaLiveWatch?.active())window.ArenaLiveWatch.render(d);
+          else if ((previous?.live && current?.done)||(!previous?.live&&current?.live)) {
             location.reload();
             return;
           }

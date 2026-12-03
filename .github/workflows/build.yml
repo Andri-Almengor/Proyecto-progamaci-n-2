@@ -135,6 +135,8 @@ jobs:
           node scripts/test-stitch-selectors.cjs
           node scripts/test-mobile-bracket.cjs
           node scripts/test-pitch.cjs
+          node scripts/test-live-watch.cjs
+          node --check web/js/arena-live-watch.js
           node --check web/js/arena-home.js
           node --check web/js/arena-home-state.js
           node scripts/test-home-state.cjs
@@ -192,7 +194,7 @@ jobs:
           curl -fsS -D /tmp/arena-response-headers.txt "$base?view=inicio" -o /tmp/bracket-home.html
           grep -qi '^X-Bracket-Arena-UI: 2026-12-03-responsive-r9' /tmp/arena-response-headers.txt
           grep -q 'data-arena-shell="2026-12-03-responsive-r9"' /tmp/bracket-home.html
-          grep -q 'stitch-runtime.js?v=2026-12-03-home-discipline-r18' /tmp/bracket-home.html
+          grep -q 'stitch-runtime.js?v=2026-12-03-home-live-r19' /tmp/bracket-home.html
           sed -n '/<header /,/<\/header>/p' /tmp/bracket-home.html > /tmp/arena-rendered-header.html
           if grep -Eqi 'DATOS ACTUALIZADOS|SIN INICIAR SESI|SERVIDORES ONLINE|Alex Mercer|<select' /tmp/arena-rendered-header.html; then
             echo 'Se detectó el encabezado antiguo en HTML publicado:'
@@ -273,7 +275,7 @@ jobs:
           grep -q 'Estadísticas Finales' /tmp/partido-report.html
           grep -q 'id="arena-pitch"' /tmp/partido-report.html
           grep -q 'id="arena-event-markers"' /tmp/partido-report.html
-          grep -q 'arena-pitch.js?v=2026-12-03-discipline-r1' /tmp/partido-report.html
+          grep -q 'arena-pitch.js?v=2026-12-03-live-2d-r1' /tmp/partido-report.html
           ARENA_TEST_URL=http://127.0.0.1:8080/BracketArena \
           ARENA_TEST_EMAIL=admin@torneo.local ARENA_TEST_PASSWORD='AdminExamen2026!' \
           PLAYWRIGHT_MODULE="$RUNNER_TEMP/bracket-browser/node_modules/playwright" \
@@ -302,7 +304,7 @@ jobs:
           grep -q 'window.ArenaPitch' /tmp/arena-pitch-js
           grep -q 'renderMobileBracket' /tmp/stitch-js
           grep -q 'arena-loading' /tmp/stitch-home.html
-          grep -q 'src="/BracketArena/js/stitch-runtime.js?v=2026-12-03-home-discipline-r18"' /tmp/stitch-home.html
+          grep -q 'src="/BracketArena/js/stitch-runtime.js?v=2026-12-03-home-live-r19"' /tmp/stitch-home.html
           curl -fsS "$base/app?view=cuadro" -o /tmp/stitch-bracket.html
           grep -q 'bracket-stage' /tmp/stitch-bracket.html
           curl -fsS "$base/app?view=equipos" -o /tmp/stitch-teams.html
@@ -363,6 +365,8 @@ jobs:
           node --check render/web/js/stitch-runtime.js
           node render/scripts/test-stitch-selectors.cjs
           node --check render/web/js/arena-pitch.js
+          node render/scripts/test-live-watch.cjs
+          node --check render/web/js/arena-live-watch.js
           node --check render/web/js/arena-icons.js
           node --check render/web/js/arena-home.js
           node --check render/web/js/arena-home-state.js

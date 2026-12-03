@@ -189,7 +189,7 @@
     const config = options || {};
     const home = String(config.home || "Local");
     const away = String(config.away || "Visita");
-    const events = Array.isArray(config.events) ? config.events : [];
+    let events = Array.isArray(config.events) ? config.events.slice() : [];
     const layer = document.createElement("div");
     layer.className = "arena-pitch-player-layer";
     layer.setAttribute("aria-hidden", "true");
@@ -276,7 +276,7 @@
       return current;
     }
 
-    return { update };
+    return { update, setEvents(next) { events=Array.isArray(next)?next.slice():[]; } };
   }
 
   window.ArenaPitch = { frame, pose, create };
