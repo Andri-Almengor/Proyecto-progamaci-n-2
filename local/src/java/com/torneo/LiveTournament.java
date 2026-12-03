@@ -355,6 +355,8 @@ public final class LiveTournament {
         }
         includeMinimumShots(first, goalsByHalf[0], goalsByHalf[1]);
         includeMinimumShots(second, goalsByHalf[2], goalsByHalf[3]);
+        includeCards(first, report, 1, minute);
+        includeCards(second, report, 2, minute);
 
         int round, position;
         try (PreparedStatement statement = connection.prepareStatement(
@@ -369,9 +371,19 @@ public final class LiveTournament {
         return obj("mode", "LIVE", "phase", "PLAYING",
                 "matchId", matchId, "round", round, "position", position,
                 "minute", minute, "scoreA", goalsA, "scoreB", goalsB,
-                "events", events, "first", first, "second", second,
+                "events", events, "disciplineRecorded", report.disciplineRecorded, "first", first, "second", second,
                 "remainingSeconds", MATCH_SECONDS - elapsed,
                 "matchSeconds", MATCH_SECONDS, "breakSeconds", BREAK_SECONDS);
+    }
+
+    private static void includeCards(Map<String, Object> stats, MatchSimulation.Report report, int half, int minute) {
+        for (String side : List.of("A", "B")) {
+            int yellow = MatchSimulation.countCards(report.events, half, side, "AMARILLA", minute);
+            int red = MatchSimulation.countCards(report.events, half, side, "ROJA", minute);
+            stats.put("yellow" + side, report.disciplineRecorded ? yellow : null);
+            stats.put("red" + side, report.disciplineRecorded ? red : null);
+            stats.put("fouls" + side, Math.max(((Number) stats.get("fouls" + side)).intValue(), yellow + red));
+        }
     }
 
     private static void includeMinimumShots(Map<String, Object> stats, int goalsA, int goalsB) {

@@ -106,6 +106,8 @@ jobs:
           mysql_root < database/migrations/upgrade_tournament_modes.sql >/dev/null
           mysql_root < database/migrations/upgrade_tournament_modes.sql >/dev/null
           verify_seed
+          mysql_root < database/migrations/upgrade_discipline.sql >/dev/null
+          mysql_root < database/migrations/upgrade_discipline.sql >/dev/null
           # Validar el SQL de creación del usuario restringido en CI.
           mysql_root < database/setup/usuario_aplicacion.sql >/dev/null
           mysql_root -e "SHOW GRANTS FOR 'torneos_app'@'localhost'" >/dev/null
