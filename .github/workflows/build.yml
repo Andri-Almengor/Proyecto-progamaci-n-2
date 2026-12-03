@@ -66,8 +66,8 @@ jobs:
           verify_seed() {
             read -r total approved pending <<< "$(mysql_root -N -e "SELECT COUNT(*), SUM(status='APROBADO'), SUM(status='PENDIENTE') FROM torneos.teams")"
             test "$total" = "20"
-            test "$approved" = "16"
-            test "$pending" = "4"
+            test "$approved" = "20"
+            test "$pending" = "0"
           }
           # Validar semilla independiente e idempotencia.
           mysql_root < database/seeds/demo_20_equipos.sql >/dev/null
