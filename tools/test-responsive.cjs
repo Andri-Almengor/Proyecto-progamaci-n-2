@@ -66,6 +66,9 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
       if (view === "inicio") {
         const payload=await data(), home=page.locator("#arena-home");
         assert.equal(await home.locator("#arena-home-hero h1").count(),1);
+        assert.equal(await home.locator(".home-primary-kpis .home-editorial-kpi").count(),4);
+        assert.equal(await home.locator(".arena-home-trophy .home-trophy-visual").count(),1);
+        assert.equal(await home.locator("#arena-home-hero").evaluate(el=>Math.round(el.getBoundingClientRect().width)),await page.evaluate(()=>document.documentElement.clientWidth));
         assert.equal(await home.locator("#arena-home-results").isVisible(),!!payload.tournament);
         assert.equal(await home.locator("#arena-home-registration").isVisible(),true);
         assert.equal(await home.getByText("CUENTA REGRESIVA:",{exact:true}).count(),0);
@@ -80,6 +83,8 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
           assert.ok((await home.locator("#arena-home-final").textContent()).includes(final.aName));
           assert.ok((await home.locator("#arena-home-final").textContent()).includes(final.bName));
           assert.equal(await home.locator(".home-champion-banner").count(),1);
+          assert.equal(await home.locator(".home-final-showcase .home-finalist").count(),2);
+          assert.equal(await home.locator(".home-discipline-panel").count(),1);
           assert.equal(await home.locator(".home-path").count(),2);
           assert.equal(await home.locator(".home-path li").count(),8);
           assert.equal(await home.locator("#arena-home-team-rankings .home-rankings article").count(),payload.teams.filter(t=>t.participant).length);

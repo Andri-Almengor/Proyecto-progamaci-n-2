@@ -236,3 +236,108 @@ body[data-arena-page="home"] #arena-skeleton .ske-block{background:linear-gradie
 #arena-home .home-stat-teams>strong{flex:1 1 0;overflow-wrap:anywhere}
 #arena-home .home-stat-teams>strong:last-child{text-align:right}
 body[data-arena-page="home"] .home-skip-link:not(:focus){clip-path:inset(50%);width:1px;height:1px;padding:0;overflow:hidden}
+
+/* Original Stitch editorial hierarchy: full-width black hero, amber, 4 KPI tiles,
+   independent sports sections and navy registration. Data/DOM contracts unchanged. */
+#arena-home{max-width:none;padding:0 0 clamp(1.5rem,3vw,3rem);gap:clamp(1.4rem,3vw,2.8rem);--home-gutter:clamp(.85rem,3.2vw,2rem);--home-bg:#f3f3f3;--home-panel:#fff;--home-line:#e2e2e2;--home-text:#1b1b1b;--home-muted:#4c4546;--home-accent:#a95105;--home-orange:#d97706}
+html.dark #arena-home{--home-bg:#1e232d;--home-panel:#151b25;--home-line:#333b48;--home-text:#f3f4f6;--home-muted:#c0c5d0;--home-accent:#fbbf75}
+#arena-home>section:not(.home-hero),#arena-home>.home-connection{width:calc(100% - 2 * var(--home-gutter));max-width:1440px;margin-inline:auto}
+#arena-home .home-hero{position:relative;display:block;border-radius:0;background:#000;color:#fff;padding:clamp(1.4rem,3.2vw,3rem) var(--home-gutter) clamp(2.3rem,4vw,4rem);overflow:hidden}
+#arena-home .home-hero::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(#fff 1px,transparent 1px) 0 0/24px 24px;opacity:.12}
+#arena-home .home-hero::after{content:"";position:absolute;right:-90px;bottom:-130px;width:330px;height:330px;border-radius:50%;background:#d97706;opacity:.12;filter:blur(65px);pointer-events:none}
+#arena-home .home-hero-inner{position:relative;z-index:1;max-width:1440px;margin:auto;display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);align-items:stretch;gap:clamp(1.25rem,4vw,3rem)}
+#arena-home .home-hero-copy{align-content:center;gap:1rem;max-width:800px}
+#arena-home .home-editorial-badges{display:flex;gap:.5rem;flex-wrap:wrap}
+#arena-home .home-editorial-badges span{padding:.35rem .55rem;font-size:.72rem;font-weight:700;letter-spacing:.055em;text-transform:uppercase;border-radius:3px;background:#d97706;color:#111}
+#arena-home .home-editorial-badges span+span{background:#111827;color:#e2e2e2}
+#arena-home .home-hero h1{text-transform:uppercase;font-size:clamp(1.75rem,3.5vw,3.5rem);letter-spacing:-.04em;line-height:1.08}
+#arena-home .home-hero .home-kicker{color:#ffdcc3}
+#arena-home .home-editorial-title{display:grid;gap:.45rem}
+#arena-home .home-hero-specs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem}
+#arena-home .home-hero-spec{padding:.85rem;background:#111827cc;border-radius:.45rem;display:grid;gap:.35rem;min-width:0}
+#arena-home .home-hero-spec span{color:#b4bbc8;font-size:.68rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+#arena-home .home-hero-spec strong{font-size:.85rem;line-height:1.4;overflow-wrap:anywhere}
+#arena-home .home-hero-spec:nth-child(2) strong{color:#ffbd73}
+#arena-home .home-button{border-radius:.3rem;text-transform:uppercase;letter-spacing:.045em;font-size:.75rem;background:#d97706;color:#111;font-weight:700}
+#arena-home .home-button-secondary{background:transparent;color:var(--home-text);border-color:var(--home-line)}
+#arena-home .home-hero .home-button-secondary{background:#ffffff16;color:#fff;border-color:#ffffff2e}
+#arena-home .home-hero-art{display:grid;align-content:space-between;gap:.85rem;background:#111827;border:0;box-shadow:0 10px 20px #0005;padding:clamp(.85rem,2vw,1.4rem);border-radius:.65rem;text-align:left}
+#arena-home .home-trophy-caption{display:flex;align-items:center;justify-content:space-between;gap:.5rem;text-transform:uppercase;font-size:.72rem;font-weight:700;letter-spacing:.08em}
+#arena-home .home-trophy-caption span,#arena-home .home-trophy-caption svg{color:#ffbd73}
+#arena-home .home-trophy-visual{position:relative;display:grid;place-items:center;min-height:175px;aspect-ratio:2.1/1;background:radial-gradient(ellipse,#5b4828,#131b2e 75%);overflow:hidden;border-radius:.4rem}
+#arena-home .home-trophy-visual>.arena-svg-icon{width:72px;height:72px;color:#ffbd73}
+#arena-home .home-trophy-visual .home-cover{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:cover;border-radius:0}
+#arena-home .home-trophy-overlay{position:absolute;inset:auto 0 0;padding:1.5rem .7rem .6rem;background:linear-gradient(transparent,#111827);color:#fff;font-size:.82rem;font-weight:700;overflow-wrap:anywhere}
+#arena-home .home-trophy-overlay small{display:block;font-size:.63rem;font-weight:400;color:#e5e7eb}
+#arena-home .home-trophy-progress{display:grid;gap:.55rem}
+#arena-home .home-trophy-progress>div:first-child{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.3rem;text-transform:uppercase;font-size:.68rem}
+#arena-home .home-trophy-progress strong{font-size:.73rem;color:#fff}
+#arena-home .home-trophy-rounds{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.35rem;font-size:.7rem}
+#arena-home .home-section{border:0;border-radius:.65rem;box-shadow:0 3px 12px #0000000d;padding:clamp(.85rem,2.3vw,1.8rem)}
+#arena-home .home-heading h2{font-size:clamp(1.3rem,2.5vw,1.75rem);text-transform:uppercase;letter-spacing:-.02em}
+#arena-home .home-kicker{font-size:.72rem;letter-spacing:.085em}
+#arena-home #arena-home-overview{margin-top:clamp(-2.2rem,-2vw,-1.4rem);background:none;box-shadow:none;padding:0;position:relative;z-index:2;gap:1rem}
+#arena-home .home-primary-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem}
+#arena-home .home-editorial-kpi{display:flex;justify-content:space-between;align-items:center;gap:.55rem;background:var(--home-panel);border:0;box-shadow:0 4px 15px #00000012;padding:clamp(.8rem,1.9vw,1.4rem)}
+#arena-home .home-editorial-kpi>div:first-child{display:grid;gap:.3rem;min-width:0}
+#arena-home .home-editorial-kpi span{text-transform:uppercase;letter-spacing:.045em;font-size:.68rem;font-weight:650}
+#arena-home .home-editorial-kpi strong{font-size:clamp(1.4rem,3vw,2rem)}
+#arena-home .home-kpi-icon{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:.45rem;background:var(--home-bg);color:var(--home-text)}
+#arena-home .home-kpi-icon svg{width:25px;height:25px}
+#arena-home .home-kpi-accent .home-kpi-icon{background:#fef3c7;color:#663500}
+#arena-home .home-kpi-accent strong{color:var(--home-accent)}
+#arena-home .home-overview-details{background:var(--home-panel);padding:clamp(.85rem,2vw,1.5rem);border-radius:.65rem;display:grid;gap:1rem}
+#arena-home .home-mode-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+#arena-home .home-mode-metrics strong{font-size:clamp(.95rem,2vw,1.25rem)}
+#arena-home .home-match{background:var(--home-panel);box-shadow:0 2px 7px #0000000a;border:1px solid var(--home-line)}
+#arena-home .home-match-meta{border-bottom:1px solid var(--home-line);padding-bottom:.55rem;text-transform:uppercase;font-weight:650}
+#arena-home #arena-home-results,#arena-home #arena-home-upcoming,#arena-home #arena-home-leaders{background:transparent;padding:0;box-shadow:none}
+#arena-home .home-match-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#arena-home .home-final-showcase{background:transparent;border:0;box-shadow:none;padding:0}
+#arena-home .home-final-showcase .home-versus{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:clamp(.5rem,2vw,1.5rem)}
+#arena-home .home-finalist{display:grid;gap:.75rem;background:var(--home-bg);padding:clamp(.65rem,2vw,1.25rem);border-radius:.65rem;min-width:0}
+#arena-home .home-finalist-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.35rem;font-size:.67rem;font-weight:700;text-transform:uppercase;color:var(--home-muted)}
+#arena-home .home-finalist-meta span:first-child{background:#111827;color:#fff;padding:.25rem .4rem;border-radius:.25rem}
+#arena-home .home-finalist:last-child .home-finalist-meta span:first-child{background:#d97706;color:#111}
+#arena-home .home-finalist .home-team{flex-direction:row;text-align:left;gap:.65rem;justify-content:flex-start}
+#arena-home .home-finalist .home-team strong{text-transform:uppercase;font-size:clamp(.85rem,1.7vw,1.2rem)}
+#arena-home .home-finalist .home-crest{width:clamp(42px,5vw,68px);height:clamp(42px,5vw,68px)}
+#arena-home .home-finalist-metrics{display:grid;gap:.35rem;font-size:.73rem;color:var(--home-muted)}
+#arena-home .home-finalist-metrics span{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.3rem}
+#arena-home .home-finalist-metrics b{color:var(--home-text)}
+#arena-home .home-final-showcase .home-score{background:#d97706;color:#111;padding:.65rem .85rem;border-radius:999px;font-size:clamp(1rem,3vw,2rem)}
+#arena-home .home-final-showcase .home-actions{justify-content:center}
+#arena-home .home-sports-columns{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:1rem}
+#arena-home .home-scorers-panel,#arena-home .home-discipline-panel{background:var(--home-panel);border-radius:.65rem;padding:clamp(.85rem,2vw,1.5rem);box-shadow:0 3px 12px #0000000d;display:grid;align-content:start;gap:1rem;min-width:0}
+#arena-home .home-discipline-count{display:grid;justify-items:start;gap:.4rem;background:var(--home-bg);padding:1rem;border-radius:.5rem}
+#arena-home .home-discipline-count strong{font-size:2rem}
+#arena-home .home-discipline-count svg{color:var(--home-accent);width:24px;height:24px}
+#arena-home #arena-home-registration{background:#0f172a;color:#fff;box-shadow:none;padding:clamp(1rem,3vw,2rem)}
+#arena-home #arena-home-registration .home-muted,#arena-home #arena-home-registration .home-owned{color:#bec6e0}
+#arena-home #arena-home-registration .home-kicker{color:#ffbd73}
+#arena-home #arena-home-registration .home-button-secondary{color:#fff;border-color:#ffffff40}
+#arena-home #arena-home-registration .home-button-secondary:hover{background:#ffffff16}
+#arena-home #arena-home-registration .home-registration>div:first-child{flex:1 1 320px}
+#arena-home .home-report-summary .home-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}
+@media(max-width:1024px){
+ #arena-home .home-primary-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #arena-home .home-hero-inner{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+}
+@media(max-width:680px){
+ #arena-home .home-hero-inner,#arena-home .home-sports-columns,#arena-home .home-match-grid{grid-template-columns:minmax(0,1fr)}
+ #arena-home .home-hero-specs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #arena-home .home-hero-spec:last-child{grid-column:1/-1}
+ #arena-home .home-final-showcase .home-versus{grid-template-columns:minmax(0,1fr);justify-items:stretch}
+ #arena-home .home-final-showcase .home-score{justify-self:center}
+ #arena-home .home-finalist .home-team{flex-direction:row}
+ #arena-home .home-trophy-visual{min-height:130px;max-height:180px}
+ #arena-home .home-kpi-icon{width:32px;height:32px}
+ #arena-home .home-kpi-icon svg{width:20px;height:20px}
+ #arena-home .home-editorial-kpi{align-items:flex-start;padding:.75rem;gap:.35rem}
+ #arena-home .home-editorial-kpi strong{font-size:1.4rem}
+}
+@media(max-width:360px){
+ #arena-home .home-editorial-kpi{flex-direction:column-reverse}
+ #arena-home .home-hero .home-actions>a{flex-basis:100%}
+ #arena-home .home-mode-metrics{grid-template-columns:minmax(0,1fr)}
+}
