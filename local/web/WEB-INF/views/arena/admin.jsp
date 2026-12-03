@@ -91,7 +91,7 @@
 <div class="font-label-sm text-label-sm uppercase tracking-widest text-secondary mt-1">Ronda Semifinales</div>
 </div>
 <div class="font-body-sm text-body-sm text-on-surface-variant truncate">
-          Hash: <span class="font-label-sm text-label-sm">88F4-CP25-LIVE</span>
+          Estado consultado desde la base de datos
 </div>
 </div>
 </section>
