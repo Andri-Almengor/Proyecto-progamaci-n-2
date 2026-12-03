@@ -1228,3 +1228,201 @@ svg.arena-svg-icon.material-symbols-outlined {
 @media (prefers-reduced-motion: reduce) {
   .arena-team-option { transition: none; }
 }
+
+
+/* r7 — títulos y navegación visual consistentes, sin bloques de plantilla redundantes. */
+.arena-page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  width: 100%;
+  padding: clamp(1rem, 2vw, 1.45rem) var(--spacing-margin, 2rem);
+  color: var(--color-on-surface, #111827);
+  background: var(--color-surface, #fff);
+  border-bottom: 1px solid var(--color-outline, #e5e7eb);
+}
+.arena-page-heading-copy { display: grid; gap: .35rem; min-width: 0; }
+.arena-page-eyebrow {
+  font-family: "Space Grotesk", Inter, sans-serif;
+  font-size: .69rem;
+  font-weight: 800;
+  letter-spacing: .09em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: var(--color-secondary, #d97706);
+}
+.arena-page-heading h1 {
+  margin: 0;
+  font: 800 clamp(1.38rem, 2.8vw, 2rem)/1.12 "Space Grotesk", Inter, sans-serif;
+  letter-spacing: -.04em;
+  text-transform: uppercase;
+  color: var(--color-on-surface, #111827);
+}
+.arena-page-heading p {
+  margin: .15rem 0 0;
+  max-width: 74ch;
+  font: 400 clamp(.82rem, 1.1vw, .95rem)/1.5 Inter, sans-serif;
+  color: var(--color-on-surface-variant, #555);
+}
+.arena-admin-toolbar-actions,
+.arena-bracket-heading-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .65rem;
+}
+.arena-tournament-status,
+.arena-bracket-prize {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  background: var(--color-surface-container, #f3f4f6);
+  border-radius: 8px;
+  padding: .55rem .75rem;
+  color: var(--color-on-surface, #111827);
+  font: 700 .71rem/1.25 "Space Grotesk", Inter, sans-serif;
+  text-transform: uppercase;
+}
+.arena-tournament-status .material-symbols-outlined,
+.arena-bracket-heading-actions .material-symbols-outlined { color: #d97706; }
+.arena-page-heading .arena-action-secondary,
+.arena-bracket-heading-actions .arena-action-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-height: 39px;
+  padding: .62rem .8rem;
+  border: 1px solid var(--color-outline, #ddd);
+  border-radius: 8px;
+  background: var(--color-surface-container, #f3f4f6);
+  color: var(--color-on-surface, #151515);
+  font-size: .72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.arena-page-heading button:disabled { opacity: .48; cursor: not-allowed; }
+.arena-control-title {
+  margin: 0;
+  color: #fff;
+  font: 800 clamp(1rem, 1.6vw, 1.28rem)/1.2 "Space Grotesk", Inter, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: -.02em;
+}
+.arena-tournament-controls .arena-action { flex-shrink: 0; }
+.arena-create-page-heading { margin-bottom: 0; }
+.arena-create-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+.arena-create-title-row h3 { margin: 0; }
+.arena-manual-add-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .58rem .75rem;
+  border: 1px solid #e4c07b;
+  border-radius: 8px;
+  font: 800 .75rem/1.2 Inter, sans-serif;
+  color: #9c5800;
+  text-decoration: none;
+  transition: background .16s ease;
+}
+.arena-manual-add-link:hover { background: #fff6e5; }
+.arena-admin-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 370px), 1fr));
+  gap: .75rem;
+  margin: .5rem 0 .35rem;
+  align-items: start;
+}
+.arena-admin-details {
+  min-width: 0;
+  border: 1px solid var(--color-outline, #ddd);
+  border-radius: 12px;
+  background: var(--color-surface, #fff);
+}
+.arena-admin-details > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 47px;
+  padding: .85rem 1rem;
+  font: 800 .77rem/1.3 "Space Grotesk", Inter, sans-serif;
+  text-transform: uppercase;
+  color: var(--color-on-surface, #111827);
+}
+.arena-admin-details > summary::-webkit-details-marker { display: none; }
+.arena-admin-details > summary::after {
+  content: "+";
+  font-size: 1.2rem;
+  margin-left: auto;
+  color: #d97706;
+}
+.arena-admin-details[open] > summary::after { content: "−"; }
+.arena-admin-details > summary:hover { background: var(--color-surface-container-low, #f8f8f8); }
+.arena-admin-details > summary .material-symbols-outlined { color: #d97706; }
+.arena-admin-mini-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .8rem;
+  padding: 1rem;
+  border-top: 1px solid var(--color-outline, #ddd);
+}
+.arena-admin-mini-form label {
+  display: grid;
+  gap: .3rem;
+  min-width: 0;
+  font: 750 .74rem/1.3 "Space Grotesk", Inter, sans-serif;
+  color: var(--color-on-surface, #111827);
+}
+.arena-admin-mini-form input:not([type="checkbox"]) {
+  display: block;
+  min-height: 40px;
+  width: 100%;
+  min-width: 0;
+  padding: .6rem .7rem;
+  border: 1px solid var(--color-outline, #ddd);
+  border-radius: 7px;
+  color: var(--color-on-surface, #111827);
+  background: var(--color-surface, #fff);
+  font: 400 .83rem Inter, sans-serif;
+}
+.arena-admin-mini-form label:nth-of-type(3),
+.arena-admin-mini-form .arena-quick-approval,
+.arena-admin-mini-form p { grid-column: 1 / -1; }
+.arena-admin-mini-form .arena-quick-approval {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  cursor: pointer;
+}
+.arena-admin-mini-form .arena-quick-approval input { width: 17px; height: 17px; accent-color: #d97706; }
+.arena-admin-mini-form button { justify-self: start; min-height: 40px; border-radius: 8px; }
+.arena-admin-mini-form p {
+  margin: 0;
+  font: 400 .75rem/1.55 Inter, sans-serif;
+  color: var(--color-on-surface-variant, #555);
+}
+.arena-admin-profile-form { grid-template-columns: 1fr; }
+.arena-admin-profile-form label { grid-column: 1; }
+.arena-admin-details:focus-within { outline: 2px solid #d97706; outline-offset: 1px; }
+@media (max-width: 767px) {
+  .arena-page-heading { align-items: stretch; padding: 1rem; }
+  .arena-admin-toolbar-actions, .arena-bracket-heading-actions { justify-content: flex-start; }
+  .arena-admin-mini-form { grid-template-columns: 1fr; }
+  .arena-admin-mini-form label { grid-column: 1 / -1; }
+  .arena-tournament-controls { align-items: stretch; }
+  .arena-tournament-controls .arena-action { width: 100%; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arena-manual-add-link { transition: none; }
+}
