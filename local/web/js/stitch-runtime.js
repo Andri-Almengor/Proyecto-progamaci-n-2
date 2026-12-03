@@ -1767,8 +1767,10 @@
       if (!input) return;
       if (checked().length > 16) {
         input.checked = false;
+        updateSelection();
         const hint = $("#arena-selected-hint", tools);
         if (hint) hint.textContent = "Quitá primero un equipo para agregar otro.";
+        return;
       }
       updateSelection();
     });
