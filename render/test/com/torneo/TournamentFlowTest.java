@@ -48,7 +48,8 @@ public class TournamentFlowTest {
             Store.setApproval(id, true);
         }
         assertEquals(16, Store.load().approved);
-        // Pueden existir más de 16 clubes habilitados: se eligen 16 por edición.
+        // La rúbrica exige exactamente 16 aprobados, no solo 16 seleccionados.
+        Set<Long> reserves = new HashSet<>();
         for (int i = 17; i <= 20; i++) {
             String extraName = "CI Reserva " + i + " " + suffix;
             long extraId;
@@ -64,10 +65,40 @@ public class TournamentFlowTest {
                     extraId = generated.getLong(1);
                 }
             }
+            reserves.add(extraId);
             Store.setApproval(extraId, true);
         }
-        assertEquals(20, Store.load().approved,
-            "El catálogo admite 20 clubes aprobados, pero el cuadro usa 16");
+        assertEquals(20, Store.load().approved);
+        for (String mode : List.of("MANUAL", "INSTANT", "LIVE")) {
+            Store.RuleException excess = assertThrows(Store.RuleException.class,
+                () -> Store.createTournament("Exceso CI", "", LocalDate.now(),
+                    LocalDate.now().plusDays(10), BigDecimal.TEN, teamIds, mode));
+            assertTrue(excess.getMessage().contains("exactamente 16 equipos aprobados"));
+        }
+        assertNull(Store.load().tournament, "No debe crearse un torneo al rechazar el exceso");
+        for (long id : reserves) Store.setApproval(id, false);
+        long omitted = teamIds.iterator().next();
+        Store.setApproval(omitted, false);
+        assertEquals(15, Store.load().approved);
+        for (String mode : List.of("MANUAL", "INSTANT", "LIVE")) {
+            Store.RuleException shortage = assertThrows(Store.RuleException.class,
+                () -> Store.createTournament("Faltante CI", "", LocalDate.now(),
+                    LocalDate.now().plusDays(10), BigDecimal.TEN, teamIds, mode));
+            assertTrue(shortage.getMessage().contains("exactamente 16 equipos aprobados"));
+        }
+        assertNull(Store.load().tournament);
+        Store.setApproval(omitted, true);
+        assertEquals(16, Store.load().approved);
+        Set<Long> invalidSelection = new HashSet<>(teamIds);
+        invalidSelection.remove(omitted);
+        invalidSelection.add(reserves.iterator().next());
+        assertThrows(Store.RuleException.class, () -> Store.createTournament("Selección inválida CI",
+            "", LocalDate.now(), LocalDate.now().plusDays(10), BigDecimal.TEN, invalidSelection));
+        assertNull(Store.load().tournament);
+        Set<Long> incompleteSelection = new HashSet<>(teamIds);
+        incompleteSelection.remove(omitted);
+        assertThrows(Store.RuleException.class, () -> Store.createTournament("Selección incompleta CI",
+            "", LocalDate.now(), LocalDate.now().plusDays(10), BigDecimal.TEN, incompleteSelection));
         Store.createTournament(
                 "Copa CI " + suffix,
                 "",
