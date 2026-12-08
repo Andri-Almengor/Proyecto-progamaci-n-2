@@ -790,7 +790,7 @@
     const tournamentStatus=$("#admin-tournament-status");
     if(tournamentStatus)tournamentStatus.textContent=runningLive?"Transmisión en vivo":active?"Torneo activo":d.tournament?"Torneo finalizado":"Sin torneo";
     const summaries=[
-      ["Inscripción Oficial",String(approved),"Clubes habilitados","verified"],
+      ["Inscripción Oficial",approved+" / 16",approved===16?"Cupo de aprobación completo":approved<16?"Faltan "+(16-approved)+" aprobaciones":"Retirá "+(approved-16)+" aprobaciones antes de crear","verified"],
       ["Partidos disputados",total?finalized+" / "+total:"—",total?Math.round(finalized/total*100)+"% del cuadro":"Sin cuadro generado","scoreboard"],
       ["Partidos pendientes",String(pending),active?matches.filter(m=>m.ready&&!m.done).length+" listos para jugar":"Sin encuentros pendientes","pending_actions"],
       ["Estado del torneo",runningLive?"En vivo":active?"Activo":d.tournament?"Finalizado":"Sin torneo",d.tournament?.name||"Crea tu próximo torneo","emoji_events"]
@@ -802,7 +802,7 @@
       card.innerHTML='<div><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(hint)+'</small></div><span class="admin-kpi-icon">'+adminIcon(symbol)+'</span>';
     });
     const btn=$("#arena-new-tournament");
-    if(btn){btn.disabled=active;btn.onclick=()=>{if(!active)location.href=go("crear");};}
+    if(btn){btn.disabled=active||approved!==16;btn.title=active?"Finalizá el torneo actual.":approved!==16?"Deben existir exactamente 16 equipos aprobados.":"Crear torneo";btn.onclick=()=>{if(!btn.disabled)location.href=go("crear");};}
     if(batch){
       const b=$("#open-batch-sim-modal");
       if(b){b.disabled=!active||runningLive;b.onclick=()=>{if(!b.disabled){$("#batch-sim-modal")?.classList.remove("hidden");$("#close-batch-sim-modal")?.focus();}};}
@@ -1329,10 +1329,12 @@
     }
     form.action = base + "/app";
     form.elements.csrf.value = d.csrf;
-    // Los aprobados son CANDIDATOS; los 16 participantes se eligen aquí.
-    // Nunca preseleccionar automáticamente: el sorteo es una acción explícita.
+    // La selección debe coincidir con el conjunto exacto de 16 aprobados.
+    // El sorteo de las llaves se realiza en el servidor.
     const approved = d.teams.filter((team) => team.status === "APROBADO")
       .sort((a, b) => a.name.localeCompare(b.name, "es"));
+    const eligible = approved.length === 16;
+    const submitButton = $('button[type="submit"]', form);
     const teamSection = $(".arena-create-team-section", form);
     const tools = document.createElement("div");
     tools.className = "arena-team-selector-toolbar";
@@ -1340,10 +1342,11 @@
       '<div class="arena-selection-status" role="status" aria-live="polite">' +
         '<strong id="arena-selected-count">0 de 16 seleccionados</strong>' +
         '<span id="arena-selected-hint">Elegí los participantes de esta edición.</span></div>' +
+      '<p id="arena-approved-rule" role="status">'+esc(eligible?"16 de 16 aprobados. Confirmá los participantes.":approved.length+" aprobados. "+(approved.length<16?"Faltan "+(16-approved.length)+" por aprobar.":"Retirá "+(approved.length-16)+" aprobaciones.")+" Volvé a Administración para ajustar el cupo.")+'</p>' +
       '<div class="arena-selection-actions">' +
         '<button type="button" id="arena-pick-random" class="arena-action-secondary"' +
-        (approved.length < 16 ? ' disabled' : '') + '>Elegir 16 al azar</button>' +
-        '<button type="button" id="arena-clear-teams" class="arena-action-secondary">Limpiar selección</button>' +
+        (!eligible ? ' disabled' : '') + '>Seleccionar los 16</button>' +
+        '<button type="button" id="arena-clear-teams" class="arena-action-secondary"'+(!eligible?' disabled':'')+'>Limpiar selección</button>' +
       '</div>' +
       '<label class="arena-team-search-label">Buscar equipo' +
         '<input type="search" id="arena-team-filter" placeholder="Nombre del club..."' +
@@ -1355,7 +1358,7 @@
           '<label class="arena-team-option" data-selected="false" data-team-name="' +
           esc(team.name.toLocaleLowerCase("es")) + '">' +
           '<input type="checkbox" name="teamIds" value="' + team.id +
-          '" aria-label="Incluir ' + esc(team.name) + '">' +
+          '" aria-label="Incluir ' + esc(team.name) + '"'+(!eligible?' disabled':'')+'>' +
           '<span class="arena-mini-crest">' + esc(short(team.name)) + '</span>' +
           '<span>' + esc(team.name) + '</span></label>'
         ).join("")
@@ -1368,11 +1371,12 @@
       const indicator = $("#arena-selected-count", tools);
       const hint = $("#arena-selected-hint", tools);
       if (indicator) indicator.textContent = count + " de 16 seleccionados";
-      if (hint) hint.textContent = count === 16
-        ? "Listo. Podés quitar un equipo y agregar otro antes de generar el cuadro."
-        : count > 16 ? "Solo pueden participar 16 equipos."
+      if (hint) hint.textContent = !eligible
+        ? "La creación está bloqueada hasta que haya exactamente 16 aprobados."
+        : count === 16 ? "Listo. El servidor sorteará las llaves al crear el torneo."
           : "Faltan " + (16 - count) + " equipos para completar el cuadro.";
-      tools.dataset.complete = String(count === 16);
+      tools.dataset.complete = String(eligible && count === 16);
+      if (submitButton) submitButton.disabled = !eligible || count !== 16;
       for (const box of boxes) {
         const label = box.closest(".arena-team-option");
         if (label) label.dataset.selected = String(box.checked);
@@ -1391,15 +1395,8 @@
       updateSelection();
     });
     $("#arena-pick-random", tools)?.addEventListener("click", () => {
-      if (boxes.length < 16) return;
-      // Fisher-Yates: todos los equipos aprobados tienen oportunidad de participar.
-      const shuffled = boxes.slice();
-      for (let i = shuffled.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-      }
-      boxes.forEach((input) => input.checked = false);
-      shuffled.slice(0, 16).forEach((input) => input.checked = true);
+      if (!eligible || boxes.length !== 16) return;
+      boxes.forEach((input) => input.checked = true);
       updateSelection();
     });
     $("#arena-clear-teams", tools)?.addEventListener("click", () => {
@@ -1417,9 +1414,9 @@
     });
     updateSelection();
     form.addEventListener("submit", (e) => {
-      if (checked().length !== 16) {
+      if (!eligible || checked().length !== 16) {
         e.preventDefault();
-        alert("Seleccioná exactamente 16 participantes o utilizá el sorteo aleatorio.");
+        alert("Deben existir exactamente 16 aprobados y los 16 deben estar seleccionados.");
         return;
       }
       if (form.elements.end.value < form.elements.start.value) {

@@ -152,7 +152,9 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
     // Los fixtures no modifican la base ni reemplazan las pruebas de integración de arriba.
     {
       const teams=[{id:901,name:"Club Águila Ñ",status:"APROBADO",participant:true},{id:902,name:"Club B",status:"APROBADO",participant:true},{id:903,name:"Reserva",status:"APROBADO",participant:false}];
-      const tournament={id:900,name:"Copa de prueba",status:"ACTIVO",creationMode:"MANUAL",start:"2026-01-01",end:"2026-01-02",prize:10};
+      const tournament={id:900,name:"Copa de prueba",status:"ACTIVO",creationMode:"MANUAL",start:"2026-01-01",end:"2026-01-02",prize:10,image:base+"/ci-tournament-cover.svg"};
+      const coverHandler=route=>route.fulfill({status:200,contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="300" height="600"><rect width="300" height="600" fill="#245d4a"/></svg>'});
+      await page.route("**/ci-tournament-cover.svg",coverHandler);
       const game={id:911,tournamentId:900,round:1,position:1,aId:901,bId:902,aName:teams[0].name,bName:teams[1].name,done:false,scoreA:null,scoreB:null};
       const final={...game,id:912,round:4,aId:null,bId:null,aName:"",bName:""};
       let fixture={ok:true,tournament:null,user:null,teams,matches:[],scorers:[],live:{phase:"NONE"},registrationOpen:true,finalized:0,totalGoals:0};
@@ -171,6 +173,7 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
         fixture={...fixture,tournament,matches:[game,final],registrationOpen:false};
         await page.waitForFunction(()=>document.querySelector("#arena-home")?.dataset.state==="ACTIVE_PENDING",null,{timeout:15000});
         assert.equal(await home.locator("#arena-home-upcoming").isVisible(),true);
+        await page.waitForFunction(()=>document.querySelector(".home-cover")?.naturalWidth===300,null,{timeout:10000});
         assert.equal(await home.locator("#arena-home-registration a[href*='view=login']").count(),0);
         await home.locator("#arena-home-round-filter").selectOption("4");
         const first={...game,done:true,scoreA:2,scoreB:1,winnerId:901,resultSource:"MANUAL"};
@@ -326,6 +329,18 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
                 if(document.documentElement.scrollWidth>w+2)errors.push("document overflow "+document.documentElement.scrollWidth+" / "+w);
                 if(document.querySelector("#arena-home-main").getAttribute("aria-busy")!=="false")errors.push("busy");
                 if(Array.from(root.querySelectorAll("a.home-button,button.home-button,select")).some(el=>el.getClientRects().length&&el.getBoundingClientRect().height<43))errors.push("touch target");
+                const art=root.querySelector(".home-hero-art"),caption=art.querySelector(".home-trophy-caption"),visual=art.querySelector(".home-trophy-visual"),progress=art.querySelector(".home-trophy-progress"),cover=visual.querySelector(".home-cover");
+                const a=art.getBoundingClientRect(),c=caption.getBoundingClientRect(),v=visual.getBoundingClientRect(),p=progress.getBoundingClientRect(),im=cover.getBoundingClientRect();
+                if(c.bottom>v.top+1||v.bottom>p.top+1)errors.push("trophy overlap");
+                if(v.width< a.width-56||p.width< a.width-56)errors.push("trophy not full width");
+                if([c,v,p].some(b=>b.left<a.left-1||b.right>a.right+1||b.top<a.top-1||b.bottom>a.bottom+1))errors.push("trophy child overflow");
+                if(im.width>0&&(im.left<v.left-1||im.right>v.right+1||im.top<v.top-1||im.bottom>v.bottom+1))errors.push("cover overflow");
+                if(w<=680){
+                  const copy=root.querySelector(".home-hero-copy").getBoundingClientRect();
+                  const specs=[...root.querySelectorAll(".home-hero-spec")].map(el=>el.getBoundingClientRect());
+                  if(copy.bottom>a.top+1)errors.push("mobile hero overlap");
+                  if(specs.some((b,i)=>i>0&&specs[i-1].bottom>b.top+1))errors.push("mobile spec overlap");
+                }
                 const reg=document.querySelector("#arena-home-registration");
                 if(expected!=="EMPTY"&&root.lastElementChild!==reg)errors.push("tab order");
                 return {bounds,errors};
@@ -350,6 +365,7 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
         await page.keyboard.press("Enter");
         assert.equal(await page.evaluate(()=>document.activeElement.id),"arena-home-main");
         // Delay initial response to inspect actual dark skeleton, with external fonts blocked.
+        await page.unroute("**/ci-tournament-cover.svg",coverHandler);
         await page.unroute("**/arena-data",handler);
         let release;
         const gate=new Promise(resolve=>{release=resolve;});
@@ -387,14 +403,34 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
       assert.equal(await page.locator("#arena-create-team-list input:checked").count(),0);
       await page.locator("#arena-pick-random").click();
       assert.equal(await page.locator("#arena-create-team-list input:checked").count(),16);
-      // El sorteo debe seguir siendo editable.
+      // Los 16 aprobados son obligatorios; quitar uno bloquea el envío.
       const checked = page.locator("#arena-create-team-list input:checked").first();
       const id = await checked.getAttribute("value");
       await checked.uncheck();
-      await page.locator("#arena-create-team-list input:not(:checked):not([value='"+id+"'])").first().check();
+      assert.equal(await page.locator("#arena-create-form button[type=submit]").isDisabled(),true);
+      await page.locator("#arena-create-team-list input[value='"+id+"']").check();
       assert.equal(await page.locator("#arena-create-team-list input:checked").count(),16);
+      assert.equal(await page.locator("#arena-create-form button[type=submit]").isEnabled(),true);
     }
 
+    // Exact approval gate in admin and create, without mutating the database.
+    {
+      const actual=await data();
+      for(const approved of [15,17]){
+        const teams=Array.from({length:20},(_,i)=>({id:800+i,name:"Club "+(i+1),status:i<approved?"APROBADO":"PENDIENTE"}));
+        const fixture={...actual,tournament:null,teams,approved,matches:[],live:{phase:"NONE"}};
+        const handler=route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(fixture)});
+        await page.route("**/arena-data",handler);
+        try{
+          await ready("admin");
+          assert.equal(await page.locator("#arena-new-tournament").isDisabled(),true);
+          await ready("crear");
+          assert.equal(await page.locator("#arena-pick-random").isDisabled(),true);
+          assert.equal(await page.locator("#arena-create-form button[type=submit]").isDisabled(),true);
+          assert.match(await page.locator("#arena-approved-rule").textContent(),new RegExp(approved+" aprobados"));
+        }finally{await page.unroute("**/arena-data",handler);}
+      }
+    }
     // Administrative UI fixture, no mutations sent to the database.
     {
       const actualAdmin=await data();

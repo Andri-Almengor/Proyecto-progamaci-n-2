@@ -10,25 +10,26 @@ const store = fs.readFileSync(path.join(root,"src/java/com/torneo/Store.java"),"
 const icons = fs.readFileSync(path.join(root,"web/js/arena-icons.js"),"utf8");
 assert.doesNotThrow(() => new vm.Script(runtime));
 assert.doesNotThrow(() => new vm.Script(icons));
-assert.match(runtime,/Elegir 16 al azar/);
+assert.match(runtime,/Seleccionar los 16/);
 assert.match(runtime,/Limpiar selección/);
 assert.match(runtime,/const checked = \(\) => boxes\.filter/);
-assert.match(runtime,/shuffled\.slice\(0, 16\)/);
+assert.match(runtime,/approved\.length === 16/);
+assert.match(runtime,/boxes\.forEach\(\(input\) => input\.checked = true\)/);
 assert.match(runtime,/boxes\.forEach\(\(input\) => input\.checked = false\)/);
 assert.doesNotMatch(runtime, /name="teamIds" value="\$\{t\.id\}" checked/);
-assert.match(store,/approved\.containsAll\(selected\)/);
+assert.match(store,/approved\.equals\(selected\)/);
 assert.match(store,/for \(long id : selected\)/);
-assert.doesNotMatch(store,/approved\.size\(\) != 16/);
+assert.match(store,/approved\.size\(\) != 16/);
 assert.match(create, /<%@ include file="partials\/header\.jspf" %>/);
 assert.doesNotMatch(create, /href="#" data-path="panel-de-administracion"/);
 
-// El catálogo de equipos es independiente: 20 habilitados y solo 16 clasificados.
+// 20 registrados; solo 16 aprobados en una instalación nueva.
 const seed = fs.readFileSync(path.join(root,"database/seeds/demo_20_equipos.sql"),"utf8");
 assert.match(seed,/Deportivo Saprissa/);
 assert.match(seed,/Club Sport Cartaginés/);
 assert.match(seed,/Inter San Carlos/);
-assert.match(seed,/20 APROBADOS/);
-assert.doesNotMatch(seed,/CASE WHEN @aprobados_antes/);
+assert.match(seed,/16 APROBADOS/);
+assert.match(seed,/CASE WHEN @aprobados_antes/);
 
 // Ningún ícono depende de cargar remotamente la fuente Material Symbols.
 let svg = null;
@@ -65,4 +66,4 @@ assert.match(adminPage,/com\.torneo\.Web\.user\(request\)\.name/);
 assert.match(actions,/case "team.adminCreate"/);
 assert.match(actions,/case "admin.profile"/);
 assert.match(store,/updateAdminName\(User admin, String fullName\)/);
-console.log("OK: selección libre, sorteo, catálogo CR e íconos SVG sin CDN.");
+console.log("OK: selección exacta, sorteo, catálogo CR e íconos SVG sin CDN.");

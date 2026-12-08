@@ -182,7 +182,7 @@ public final class DatabaseBootstrap implements ServletContextListener {
             for (int index = 0; index < TEAM_NAMES.length; index++) {
                 p.setString(1, TEAM_NAMES[index]);
                 p.setLong(2, adminId);
-                p.setString(3, "APROBADO");
+                p.setString(3, index < 16 ? "APROBADO" : "PENDIENTE");
                 p.addBatch();
             }
             p.executeBatch();

@@ -372,7 +372,7 @@ public final class Store {
         return new User(admin.id, name, admin.email, admin.role);
     }
 
-    /** Aprueba o rechaza un club; el límite de 16 aplica al cuadro, no al catálogo. */
+    /** Aprueba o rechaza un club; la creación exige exactamente 16 aprobados. */
     public static void setApproval(long teamId, boolean approve)
             throws SQLException, RuleException {
         try (Connection c = DB.open()) {
@@ -397,8 +397,7 @@ public final class Store {
                     }
                 }
                 if (current == null) throw new RuleException("No se encontró el equipo.");
-                // El catálogo admite más de 16 aprobados. El límite se comprueba
-                // únicamente cuando se seleccionan participantes del torneo.
+                // La creación valida el total exacto; no se alteran decisiones administrativas.
                 try (PreparedStatement p =
                         c.prepareStatement("UPDATE teams SET status=? WHERE id=?")) {
                     p.setString(1, approve ? "APROBADO" : "RECHAZADO");
@@ -464,11 +463,13 @@ public final class Store {
                         ResultSet r = p.executeQuery()) {
                     while (r.next()) approved.add(r.getLong(1));
                 }
-                if (!approved.containsAll(selected))
+                if (approved.size() != 16)
+                    throw new RuleException("Para crear el torneo deben existir exactamente 16 equipos aprobados."
+                            + " Actualmente hay " + approved.size() + ".");
+                if (!approved.equals(selected))
                     throw new RuleException(
                             "Los 16 participantes deben ser equipos aprobados.");
-                // Un catálogo de 20+ clubes puede tener varios aprobados; solo entran
-                // al cuadro los 16 ID seleccionados explícitamente por el administrador.
+                // Los 16 aprobados deben coincidir con los 16 seleccionados por el administrador.
                 long tournamentId;
                 try (PreparedStatement p =
                         c.prepareStatement(

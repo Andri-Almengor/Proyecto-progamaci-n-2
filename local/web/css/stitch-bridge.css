@@ -1449,7 +1449,7 @@ svg.arena-svg-icon.material-symbols-outlined {
 }
 #teams-registry-table tr[hidden] { display:none !important; }
 .arena-home-hero > *, .arena-teams-layout > *, .arena-match-scoreboard > * { min-width:0; }
-.arena-home-trophy img { max-width:100%; }
+.arena-home-trophy:not(.home-hero-art) img { max-width:100%; }
 #batch-sim-modal, #match-drawer { z-index: 70; }
 #batch-sim-modal > div { max-height:calc(100dvh - 2rem); overflow-y:auto; }
 #match-drawer { max-width: min(100vw, 32rem); }
@@ -1498,11 +1498,11 @@ body[data-arena-page="auth"] .arena-auth-wrap { max-width: 480px; }
   .arena-bracket-focus { scroll-margin-top: 160px; }
   .arena-home-hero { flex-direction:column; align-items:stretch; gap:1rem; }
   .arena-home-hero > div:first-child { max-width:none; }
-  .arena-home-trophy { width:100%; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); gap:.75rem 1.1rem; align-items:center; padding:1rem; }
-  .arena-home-trophy > div:first-child { grid-column:1/-1; }
-  .arena-home-trophy > div:nth-child(2) { margin:0; height:clamp(110px,18vw,175px); }
-  .arena-home-trophy > div:last-child { min-width:0; }
-  .arena-home-trophy > div:last-child > div { flex-wrap:wrap; gap:.35rem; }
+  .arena-home-trophy:not(.home-hero-art) { width:100%; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); gap:.75rem 1.1rem; align-items:center; padding:1rem; }
+  .arena-home-trophy:not(.home-hero-art) > div:first-child { grid-column:1/-1; }
+  .arena-home-trophy:not(.home-hero-art) > div:nth-child(2) { margin:0; height:clamp(110px,18vw,175px); }
+  .arena-home-trophy:not(.home-hero-art) > div:last-child { min-width:0; }
+  .arena-home-trophy:not(.home-hero-art) > div:last-child > div { flex-wrap:wrap; gap:.35rem; }
   [data-arena-page="home"] [data-original-section="2"] { margin-top:0 !important; padding-top:1rem; }
   [data-arena-page="home"] [data-original-section="2"] > .grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; }
   [data-arena-page="home"] [data-original-section="3"] > div > div:first-child { align-items:flex-start; flex-wrap:wrap; }
@@ -1595,9 +1595,9 @@ body[data-arena-page="auth"] .arena-auth-wrap { max-width: 480px; }
   .arena-home-hero > div:first-child > div:last-child a { min-height:46px; padding:.6rem .35rem; font-size:.71rem; justify-content:center; gap:.3rem; text-align:center; }
   .arena-home-hero > div:first-child > .grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; padding-top:0; }
   .arena-home-hero > div:first-child > .grid > div { padding:.6rem; }
-  .arena-home-trophy { display:flex; padding:.85rem; gap:.6rem; }
-  .arena-home-trophy > div:nth-child(2) { display:none; } /* El trofeo no repite el título y el progreso. */
-  .arena-home-trophy > div:last-child { width:100%; }
+  .arena-home-trophy:not(.home-hero-art) { display:flex; padding:.85rem; gap:.6rem; }
+  .arena-home-trophy:not(.home-hero-art) > div:nth-child(2) { display:none; } /* El trofeo no repite el título y el progreso. */
+  .arena-home-trophy:not(.home-hero-art) > div:last-child { width:100%; }
   [data-arena-page="home"] [data-original-section="2"] > .grid > div { padding:.7rem; }
   [data-arena-page="home"] [data-original-section="5"] table th, [data-arena-page="home"] [data-original-section="5"] table td { padding:.55rem .45rem; }
   .arena-mobile-match-list { grid-template-columns:minmax(0,1fr); }

@@ -61,3 +61,6 @@ Respaldá PostgreSQL antes del despliegue. `DatabaseBootstrap` agrega las column
 
 ## Registro disciplinario
 Finalizar la transmisión activa antes del despliegue. El bootstrap PostgreSQL amplía el tipo de evento y añade cobertura disciplinaria, conservando informes históricos. Nuevas simulaciones incluyen amarillas y rojas directas.
+
+### Regla académica de creación
+El catálogo admite más de 16 registros, pero solo se puede crear una edición cuando hay exactamente 16 aprobados y se seleccionan todos. Una base existente con exceso de aprobados conserva todos los datos; retirá las aprobaciones sobrantes desde Administración una vez finalizada cualquier edición activa.
