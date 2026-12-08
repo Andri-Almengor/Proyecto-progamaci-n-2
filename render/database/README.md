@@ -185,3 +185,6 @@ mysql -h localhost -P 3306 -u torneos_app -p -D torneos -e "SHOW TABLES;"
 ```
 
 El comando te pedirá la contraseña de forma interactiva. Si falla, corregí el usuario de MySQL; si funciona, revisá que **NetBeans/Tomcat** tenga las mismas variables de entorno.
+
+### Regla de 16 aprobados
+La creación exige exactamente 16 equipos aprobados y la selección de todos ellos. Si una instalación existente tiene más de 16 aprobados, no se modifica automáticamente: Administración permite retirar las aprobaciones sobrantes cuando no hay torneo activo. No se eliminan equipos ni históricos.

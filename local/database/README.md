@@ -189,3 +189,6 @@ El comando te pedirá la contraseña de forma interactiva. Si falla, corregí el
 ## Actualización de modalidades (Inicio dinámico)
 
 Con la aplicación detenida y un respaldo realizado, ejecutá `migrations/upgrade_tournament_modes.sql` como administrador MySQL antes de instalar el nuevo WAR. Es idempotente, no cambia cuentas ni resultados y conserva la modalidad histórica como `UNKNOWN`. Si también faltan tablas antiguas, ejecutá primero el esquema actualizado. No requiere dar permisos ALTER al usuario de la aplicación.
+
+### Regla de 16 aprobados
+La creación exige exactamente 16 equipos aprobados y la selección de todos ellos. Si una instalación existente tiene más de 16 aprobados, no se modifica automáticamente: Administración permite retirar las aprobaciones sobrantes cuando no hay torneo activo. No se eliminan equipos ni históricos.

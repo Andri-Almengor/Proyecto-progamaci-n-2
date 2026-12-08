@@ -25,7 +25,7 @@ Aplicación web **Java (JSP + Servlets + JDBC + MySQL)**, con panel administrati
 
 **Nuevo:** todas las instrucciones, scripts de creación de tablas, usuario MySQL, instalación completa con **20 equipos 2026** y comprobaciones están en **[database/README.md](database/README.md)**.
 
-**Para una instalación nueva**, abrí en MySQL Workbench el archivo **`database/instalacion_completa_2026.sql`** y ejecutá todas sus instrucciones. Crea la base `torneos`, las diez tablas, el administrador web de demostración y **20 equipos aprobados**. No necesitás ejecutar `torneos.sql` ni `demo_20_equipos.sql` por separado si usaste el instalador completo.
+**Para una instalación nueva**, abrí en MySQL Workbench el archivo **`database/instalacion_completa_2026.sql`** y ejecutá todas sus instrucciones. Crea la base `torneos`, las diez tablas, el administrador web de demostración y **20 equipos (16 aprobados y 4 pendientes)**. No necesitás ejecutar `torneos.sql` ni `demo_20_equipos.sql` por separado si usaste el instalador completo.
 
 **Si ya tenés una base**, respaldala y ejecutá `database/seeds/demo_20_equipos.sql` para agregar solo equipos faltantes. Podés ejecutar `database/migrations/upgrade_match_simulations.sql` cuando tu esquema antiguo no tenga los informes deportivos. **No combinés** las semillas de 16 y de 20 equipos.
 
@@ -39,7 +39,7 @@ Abrí el directorio como proyecto en NetBeans, seleccioná Tomcat 10.1 u 11, eje
 
 1. Registrá usuarios normales e iniciá sesión con ellos.
 2. En Equipos, registrá escudo (URL http(s)), nombre y teléfono. Los equipos quedan **PENDIENTES**.
-3. Entrá como administrador. Aprobá **exactamente 16** equipos (no se permite aprobar 17).
+3. Entrá como administrador. Dejá **exactamente 16 equipos aprobados**. Si hay más o menos, la creación queda bloqueada hasta ajustar las aprobaciones.
 4. En Administración, completá nombre, imagen (URL), fechas, premio en colones y verificá las **16 selecciones**.
 5. Crear torneo sortea equipos y guarda 15 partidos con sus cuatro rondas.
 6. En cada partido habilitado, escribí exclusivamente los dos marcadores y confirmá. Nunca se permiten empates ni editar resultados finalizados.

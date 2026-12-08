@@ -201,8 +201,8 @@ DEALLOCATE PREPARE arena_stmt;
 -- y NO inserta nada si hay un torneo ACTIVO.
 --
 -- Reglas de aprobación:
--- * Base nueva: 20 APROBADOS habilitados, sin participantes preseleccionados.
--- * Base con otros clubes: agrega los nuevos como APROBADOS; elegir 16 se hace en la web.
+-- * Base nueva: 16 APROBADOS y 4 PENDIENTES, sin participantes preseleccionados.
+-- * Base con otros clubes: aprueba nuevos solo hasta completar 16; no altera estados previos.
 -- * Equipos que ya existan conservan nombre, estado, dueño y demás datos.
 -- * Un torneo se crea desde la aplicación, no directamente por este script.
 
@@ -241,18 +241,20 @@ START TRANSACTION;
 SELECT lock_id FROM system_lock WHERE lock_id = 1 FOR UPDATE;
 
 SET @torneo_activo := (SELECT COUNT(*) FROM tournaments WHERE status = 'ACTIVO');
+SET @aprobados_antes := (SELECT COUNT(*) FROM teams WHERE status = 'APROBADO');
 
 -- Identificamos únicamente los equipos del catálogo que aún faltan.
 DROP TEMPORARY TABLE IF EXISTS _bracket_demo20_faltantes;
 CREATE TEMPORARY TABLE _bracket_demo20_faltantes AS
 SELECT d.numero, d.nombre,
-       d.numero AS prioridad
+       ROW_NUMBER() OVER (ORDER BY d.numero) AS prioridad
 FROM _bracket_demo20 AS d
 LEFT JOIN teams AS existentes ON existentes.name = d.nombre
 WHERE existentes.id IS NULL;
 
 INSERT INTO teams (name, shield_url, phone, owner_id, status)
-SELECT f.nombre, '', '00000000', u.id, 'APROBADO'
+SELECT f.nombre, '', '00000000', u.id,
+  CASE WHEN @aprobados_antes + f.prioridad <= 16 THEN 'APROBADO' ELSE 'PENDIENTE' END
 FROM _bracket_demo20_faltantes AS f
 JOIN users AS u
   ON u.email = 'admin@torneo.local' AND u.role = 'ADMIN'
