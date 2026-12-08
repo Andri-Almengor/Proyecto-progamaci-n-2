@@ -387,14 +387,34 @@ if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
       assert.equal(await page.locator("#arena-create-team-list input:checked").count(),0);
       await page.locator("#arena-pick-random").click();
       assert.equal(await page.locator("#arena-create-team-list input:checked").count(),16);
-      // El sorteo debe seguir siendo editable.
+      // Los 16 aprobados son obligatorios; quitar uno bloquea el envío.
       const checked = page.locator("#arena-create-team-list input:checked").first();
       const id = await checked.getAttribute("value");
       await checked.uncheck();
-      await page.locator("#arena-create-team-list input:not(:checked):not([value='"+id+"'])").first().check();
+      assert.equal(await page.locator("#arena-create-form button[type=submit]").isDisabled(),true);
+      await page.locator("#arena-create-team-list input[value='"+id+"']").check();
       assert.equal(await page.locator("#arena-create-team-list input:checked").count(),16);
+      assert.equal(await page.locator("#arena-create-form button[type=submit]").isEnabled(),true);
     }
 
+    // Exact approval gate in admin and create, without mutating the database.
+    {
+      const actual=await data();
+      for(const approved of [15,17]){
+        const teams=Array.from({length:20},(_,i)=>({id:800+i,name:"Club "+(i+1),status:i<approved?"APROBADO":"PENDIENTE"}));
+        const fixture={...actual,tournament:null,teams,approved,matches:[],live:{phase:"NONE"}};
+        const handler=route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(fixture)});
+        await page.route("**/arena-data",handler);
+        try{
+          await ready("admin");
+          assert.equal(await page.locator("#arena-new-tournament").isDisabled(),true);
+          await ready("crear");
+          assert.equal(await page.locator("#arena-pick-random").isDisabled(),true);
+          assert.equal(await page.locator("#arena-create-form button[type=submit]").isDisabled(),true);
+          assert.match(await page.locator("#arena-approved-rule").textContent(),new RegExp(approved+" aprobados"));
+        }finally{await page.unroute("**/arena-data",handler);}
+      }
+    }
     // Administrative UI fixture, no mutations sent to the database.
     {
       const actualAdmin=await data();
